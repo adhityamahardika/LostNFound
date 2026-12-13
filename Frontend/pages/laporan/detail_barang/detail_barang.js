@@ -54,6 +54,26 @@
       `;
     }
 
+    const warn = document.querySelector('.claim-warning');
+    if (warn) {
+      warn.className = 'claim-warning skeleton skeleton-warning';
+      warn.innerHTML = '&nbsp;';
+    }
+
+    const timeline = document.querySelector('.timeline-section');
+    if (timeline) {
+      timeline.classList.add('is-loading');
+    }
+    document.querySelectorAll('.timeline-step').forEach(function (step) {
+      step.classList.remove('active');
+      step.removeAttribute('aria-current');
+      const labelEl = step.querySelector('span');
+      if (labelEl) labelEl.innerHTML = '&nbsp;';
+    });
+    document.querySelectorAll('.timeline-line').forEach(function (line) {
+      line.classList.remove('active');
+    });
+
     const klaimBtn = document.getElementById('btn-klaim');
     if (klaimBtn) {
       klaimBtn.disabled = true;
@@ -63,6 +83,11 @@
     const hapusBtn = document.getElementById('btn-hapus');
     if (hapusBtn) {
       hapusBtn.style.display = 'none';
+    }
+
+    const reportBtn = document.getElementById('btn-report');
+    if (reportBtn) {
+      reportBtn.style.display = 'none';
     }
   }
 
@@ -195,6 +220,10 @@
     if (!data || !data.status) return;
     const status = data.status.toLowerCase();
 
+    const timeline = document.querySelector('.timeline-section');
+    if (timeline) {
+      timeline.classList.remove('is-loading');
+    }
     const activeCount = { hilang: 1, ditemukan: 2, diklaim: 3, dikembalikan: 4 }[status] || 1;
     const steps = document.querySelectorAll('.timeline-step');
     const lines = document.querySelectorAll('.timeline-line');
@@ -332,7 +361,7 @@
 
     const warn = document.querySelector('.claim-warning');
     if (warn) {
-      warn.classList.remove('is-returned');
+      warn.className = 'claim-warning';
       warn.innerHTML = isLost
         ? '<strong>Menemukan barang ini?</strong><br>Beritahu pemilik di mana barang ditemukan atau dititipkan agar segera bisa dikembalikan.'
         : '<strong>Ini barangmu?</strong><br>Kamu akan diminta menyebutkan ciri yang tidak terlihat di foto sebelum bisa menghubungi penemu.';

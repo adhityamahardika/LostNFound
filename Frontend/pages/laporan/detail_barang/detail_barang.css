@@ -508,3 +508,19 @@
 .skeleton-desc-line.short {
     width: 60%;
 }
+
+.skeleton-warning {
+    min-height: 70px;
+    border-radius: 6px;
+}
+
+.timeline-section.is-loading .timeline-step span {
+    display: inline-block;
+    width: 64px;
+    height: 12px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #e4edf0 25%, #f4f8f9 50%, #e4edf0 75%);
+    background-size: 200% 100%;
+    animation: skeleton-shimmer 1.5s infinite ease-in-out;
+    color: transparent;
+}
