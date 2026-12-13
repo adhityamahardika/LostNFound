@@ -53,7 +53,7 @@
 
   function updateStats(reports, myClaims) {
     const hilangAktif = reports.filter(function (r) { return r.status === 'Hilang'; }).length;
-    const temuanCount = reports.filter(function (r) { return r.tipe === 'Ditemukan' || r.status === 'Ditemukan'; }).length;
+    const temuanCount = reports.filter(function (r) { return r.tipe === 'Ditemukan'; }).length;
     const kembaliCount = reports.filter(function (r) { return r.status === 'Dikembalikan'; }).length;
     const klaimCount = myClaims.length;
 
@@ -112,6 +112,11 @@
         ? `<a href="../chat/chat.html?laporan_id=${encodeURIComponent(item.id)}" class="btn btn-primary btn-sm">Chat Masuk (${chatCount})</a>`
         : '';
 
+      const isLostItem = (item.tipe === 'Hilang');
+      const foundBtn = (isLostItem && String(item.status || '').toLowerCase() === 'hilang')
+        ? `<button type="button" class="btn btn-outline btn-sm" data-action="mark-found" data-id="${escapeHTML(item.id)}">Konfirmasi Ketemu</button>`
+        : '';
+
       const actionStatusBtn = !isReturned
         ? `<button type="button" class="btn btn-outline btn-sm" data-action="mark-returned" data-id="${escapeHTML(item.id)}">Tandai Dikembalikan</button>`
         : '';
@@ -148,6 +153,7 @@
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
               ${chatBtn}
               <a href="../laporan/detail_barang/detail_barang.html?id=${encodeURIComponent(item.id)}" class="btn btn-outline btn-sm">Lihat Detail</a>
+              ${foundBtn}
               ${actionStatusBtn}
               <button type="button" class="btn btn-danger btn-sm" data-action="delete-report" data-id="${escapeHTML(item.id)}" data-name="${escapeHTML(item.nama)}">Hapus</button>
             </div>
@@ -286,7 +292,19 @@
         const action = btn.dataset.action;
         const id = btn.dataset.id;
 
-        if (action === 'mark-returned') {
+        if (action === 'mark-found') {
+          if (!confirm('Konfirmasi bahwa barang hilang ini telah ditemukan?')) return;
+          btn.disabled = true;
+          btn.textContent = 'Memproses...';
+          try {
+            await window.LostnFoundAPI.status.update(id, 'Ditemukan');
+            initProfile();
+          } catch (err) {
+            alert(err.message || 'Gagal memperbarui status.');
+            btn.disabled = false;
+            btn.textContent = 'Konfirmasi Ketemu';
+          }
+        } else if (action === 'mark-returned') {
           if (!confirm('Tandai barang ini sudah berhasil dikembalikan ke pemiliknya?')) return;
           btn.disabled = true;
           btn.textContent = 'Memproses...';

@@ -328,6 +328,22 @@
 
 .msg p { margin: 0; white-space: pre-wrap; }
 
+.msg-attachment {
+  display: block;
+  margin-top: 0.45rem;
+  border-radius: 10px;
+  overflow: hidden;
+  max-width: 240px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.msg-attachment img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+}
+
 .msg.in {
   align-self: flex-start;
   background: #ffffff;

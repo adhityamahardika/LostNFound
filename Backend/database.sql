@@ -85,6 +85,7 @@ CREATE TABLE IF NOT EXISTS `messages` (
     `sender_email` VARCHAR(100) NOT NULL,
     `sender_type` ENUM('user', 'sys') NOT NULL DEFAULT 'user',
     `message` TEXT NOT NULL,
+    `attachment` VARCHAR(255) DEFAULT NULL,
     `is_read` TINYINT(1) NOT NULL DEFAULT 0,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX `idx_msg_conv_id` (`conversation_id`, `id`),

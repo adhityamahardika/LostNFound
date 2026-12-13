@@ -252,13 +252,32 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const p = document.createElement('p');
     p.textContent = m.text;
+    row.appendChild(p);
+
+    if (m.attachment) {
+      const { resolveImgUrl } = window.LostnFoundUtils;
+      const imgUrl = resolveImgUrl(m.attachment);
+      const link = document.createElement('a');
+      link.className = 'msg-attachment';
+      link.href = imgUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.title = 'Lihat foto bukti ukuran penuh';
+
+      const img = document.createElement('img');
+      img.src = imgUrl;
+      img.alt = 'Lampiran bukti';
+      img.loading = 'lazy';
+      link.appendChild(img);
+      row.appendChild(link);
+    }
 
     const meta = document.createElement('div');
     meta.className = 'msg-meta';
     meta.innerHTML = '<span>' + fmtTime(m.ts) + '</span>' +
       (m.from === 'me' ? '<span class="tick' + (m.read ? ' read' : '') + '">' + (m.read ? '✓✓' : '✓') + '</span>' : '');
 
-    row.append(p, meta);
+    row.appendChild(meta);
     return row;
   }
 

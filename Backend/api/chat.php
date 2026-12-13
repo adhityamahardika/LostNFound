@@ -282,6 +282,11 @@ if ($method === 'POST' || $method === 'PATCH') {
             sendChatError(400, $selfErr);
         }
 
+        $laporanStatus = trim($laporan['status'] ?? '');
+        if ($laporanStatus === 'Dikembalikan') {
+            sendChatError(400, 'Barang ini sudah dikembalikan kepada pemiliknya, pengajuan baru tidak lagi diterima.');
+        }
+
         try {
             // Cek apakah room antara barang & pengklaim/penemu ini sudah ada
             $checkStmt = $pdo->prepare("
@@ -293,6 +298,24 @@ if ($method === 'POST' || $method === 'PATCH') {
             $existingId = $checkStmt->fetchColumn();
 
             $convId = $existingId ? (int)$existingId : 0;
+
+            if ($convId === 0) {
+                if (!$isLostReport && $laporanStatus === 'Diklaim') {
+                    sendChatError(400, 'Barang ini sedang dalam proses verifikasi klaim dengan pengklaim lain.');
+                }
+                if ($isLostReport && $laporanStatus === 'Ditemukan') {
+                    sendChatError(400, 'Barang hilang ini sudah dikonfirmasi ditemukan dan sedang dalam proses serah terima.');
+                }
+            }
+
+            // Validasi & simpan lampiran bukti bila diunggah
+            $attachmentPath = handleChatAttachmentUpload('bukti');
+            if ($attachmentPath === '' && isset($_FILES['attachment'])) {
+                $attachmentPath = handleChatAttachmentUpload('attachment');
+            }
+            if (!empty($attachmentPath)) {
+                ensureMessagesAttachmentColumn($pdo);
+            }
 
             $pdo->beginTransaction();
 
@@ -319,15 +342,21 @@ if ($method === 'POST' || $method === 'PATCH') {
 
             // Kirim pesan pembuka sesuai jenis laporan (Hilang vs Ditemukan)
             $detailInfo = $isLostReport ? ($lokasiTemuan !== '' ? $lokasiTemuan : $ciriRahasia) : $ciriRahasia;
-            if ($detailInfo !== '') {
+            if ($detailInfo !== '' || !empty($attachmentPath)) {
                 $claimText = $isLostReport
-                    ? 'Halo, saya menemukan barang "' . $laporan['nama_barang'] . '" yang Anda laporkan hilang. Info lokasi/penitipan: ' . $detailInfo
-                    : 'Halo, saya mengajukan klaim kepemilikan untuk "' . $laporan['nama_barang'] . '". Ciri khusus barang: ' . $detailInfo;
+                    ? 'Halo, saya menemukan barang "' . $laporan['nama_barang'] . '" yang Anda laporkan hilang. Info lokasi/penitipan: ' . ($detailInfo !== '' ? $detailInfo : '(Lihat lampiran)')
+                    : 'Halo, saya mengajukan klaim kepemilikan untuk "' . $laporan['nama_barang'] . '". Ciri khusus barang: ' . ($detailInfo !== '' ? $detailInfo : '(Lihat lampiran)');
                 if ($catatan !== '') {
                     $claimText .= "\nCatatan tambahan: " . $catatan;
                 }
-                $insClaimMsg = $pdo->prepare("INSERT INTO `messages` (`conversation_id`, `sender_email`, `sender_type`, `message`, `is_read`) VALUES (?, ?, 'user', ?, 0)");
-                $insClaimMsg->execute([$convId, $sessionUser['email'], $claimText]);
+
+                if (!empty($attachmentPath)) {
+                    $insClaimMsg = $pdo->prepare("INSERT INTO `messages` (`conversation_id`, `sender_email`, `sender_type`, `message`, `attachment`, `is_read`) VALUES (?, ?, 'user', ?, ?, 0)");
+                    $insClaimMsg->execute([$convId, $sessionUser['email'], $claimText, $attachmentPath]);
+                } else {
+                    $insClaimMsg = $pdo->prepare("INSERT INTO `messages` (`conversation_id`, `sender_email`, `sender_type`, `message`, `is_read`) VALUES (?, ?, 'user', ?, 0)");
+                    $insClaimMsg->execute([$convId, $sessionUser['email'], $claimText]);
+                }
 
                 $touchStmt = $pdo->prepare("UPDATE `conversations` SET `updated_at` = NOW() WHERE `id` = ?");
                 $touchStmt->execute([$convId]);
@@ -507,10 +536,63 @@ function formatMessage($row, $viewerEmail) {
     }
 
     return [
-        'id'   => (int)$row['id'],
-        'from' => $from,
-        'text' => $row['message'],
-        'read' => (bool)$row['is_read'],
-        'ts'   => strtotime($row['created_at']) * 1000
+        'id'         => (int)$row['id'],
+        'from'       => $from,
+        'text'       => $row['message'],
+        'attachment' => $row['attachment'] ?? null,
+        'read'       => (bool)$row['is_read'],
+        'ts'         => strtotime($row['created_at']) * 1000
     ];
+}
+
+function ensureMessagesAttachmentColumn($pdo) {
+    try {
+        $colCheck = $pdo->query("SHOW COLUMNS FROM `messages` LIKE 'attachment'");
+        if (!$colCheck->fetch()) {
+            $pdo->exec("ALTER TABLE `messages` ADD COLUMN `attachment` VARCHAR(255) DEFAULT NULL AFTER `message`");
+        }
+    } catch (PDOException $e) {
+        // Abaikan jika gagal memeriksa/mengubah skema
+    }
+}
+
+function handleChatAttachmentUpload($fieldName) {
+    if (!isset($_FILES[$fieldName]) || $_FILES[$fieldName]['error'] === UPLOAD_ERR_NO_FILE) {
+        return '';
+    }
+
+    $file = $_FILES[$fieldName];
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+        sendChatError(400, 'Gagal mengunggah file bukti (kode error: ' . $file['error'] . ').');
+    }
+
+    if ($file['size'] > 5 * 1024 * 1024) {
+        sendChatError(400, 'Ukuran file bukti maksimal 5 MB.');
+    }
+
+    $mimeMap = [
+        'image/jpeg' => 'jpg',
+        'image/jpg'  => 'jpg',
+        'image/png'  => 'png',
+        'image/webp' => 'webp'
+    ];
+    $fileInfo = @getimagesize($file['tmp_name']);
+    $mime = $fileInfo['mime'] ?? '';
+    if (!$fileInfo || !isset($mimeMap[$mime])) {
+        sendChatError(400, 'Format file bukti harus gambar JPG, PNG, atau WebP.');
+    }
+
+    $uploadDir = __DIR__ . '/../uploads/';
+    if (!is_dir($uploadDir)) {
+        mkdir($uploadDir, 0777, true);
+    }
+
+    $fileName = 'chat_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $mimeMap[$mime];
+    $targetPath = $uploadDir . $fileName;
+
+    if (!move_uploaded_file($file['tmp_name'], $targetPath)) {
+        sendChatError(500, 'Gagal menyimpan file bukti ke server.');
+    }
+
+    return 'Backend/uploads/' . $fileName;
 }

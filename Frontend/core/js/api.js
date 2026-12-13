@@ -167,6 +167,13 @@
         });
       },
       start: function (laporanId, ciriRahasia, catatan, lokasiTemuan) {
+        if (laporanId instanceof FormData) {
+          return request('chat.php', {
+            method: 'POST',
+            params: { action: 'start' },
+            body: laporanId
+          });
+        }
         return request('chat.php', {
           method: 'POST',
           params: { action: 'start' },

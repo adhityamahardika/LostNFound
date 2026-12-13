@@ -210,26 +210,56 @@
     });
     lines.forEach(function (line, i) { line.classList.toggle('active', i < activeCount - 1); });
 
-    if (status !== 'dikembalikan') return;
+    if (status === 'dikembalikan') {
+      const labels = document.querySelectorAll('.info-label');
+      const values = document.querySelectorAll('.info-value');
+      if (labels[4] && values[4]) {
+        labels[4].textContent = 'Status barang';
+        values[4].textContent = 'Sudah dikembalikan ke pemilik';
+      }
 
-    const labels = document.querySelectorAll('.info-label');
-    const values = document.querySelectorAll('.info-value');
-    if (labels[4] && values[4]) {
-      labels[4].textContent = 'Status barang';
-      values[4].textContent = 'Sudah dikembalikan ke pemilik';
+      const warn = document.querySelector('.claim-warning');
+      if (warn) {
+        warn.classList.add('is-returned');
+        warn.innerHTML = '<strong>Barang sudah dikembalikan</strong><br>' +
+          'Barang ini sudah diserahkan kepada pemiliknya, jadi pengajuan baru tidak lagi diterima.';
+      }
+
+      const klaim = document.getElementById('btn-klaim');
+      if (klaim) {
+        klaim.textContent = 'Sudah dikembalikan';
+        klaim.disabled = true;
+      }
+      return;
     }
 
-    const warn = document.querySelector('.claim-warning');
-    if (warn) {
-      warn.classList.add('is-returned');
-      warn.innerHTML = '<strong>Barang sudah dikembalikan</strong><br>' +
-        'Barang ini sudah diserahkan kepada pemiliknya, jadi pengajuan baru tidak lagi diterima.';
+    if (!isLost && status === 'diklaim') {
+      const warn = document.querySelector('.claim-warning');
+      if (warn) {
+        warn.classList.add('is-returned');
+        warn.innerHTML = '<strong>Barang sedang diklaim</strong><br>' +
+          'Barang ini sedang dalam proses verifikasi klaim dengan pengklaim lain.';
+      }
+      const klaim = document.getElementById('btn-klaim');
+      if (klaim) {
+        klaim.textContent = 'Sedang Diklaim';
+        klaim.disabled = true;
+      }
+      return;
     }
 
-    const klaim = document.getElementById('btn-klaim');
-    if (klaim) {
-      klaim.textContent = 'Sudah dikembalikan';
-      klaim.disabled = true;
+    if (isLost && status === 'ditemukan') {
+      const warn = document.querySelector('.claim-warning');
+      if (warn) {
+        warn.classList.add('is-returned');
+        warn.innerHTML = '<strong>Barang sudah ditemukan</strong><br>' +
+          'Pemilik sudah mengonfirmasi penemuan barang ini dan sedang dalam proses serah terima.';
+      }
+      const klaim = document.getElementById('btn-klaim');
+      if (klaim) {
+        klaim.textContent = 'Sudah Ditemukan';
+        klaim.disabled = true;
+      }
     }
   }
 

@@ -126,8 +126,17 @@
       return;
     }
 
-    if (String(item.status || '').toLowerCase() === 'dikembalikan') {
+    const itemStatusLower = String(item.status || '').toLowerCase();
+    if (itemStatusLower === 'dikembalikan') {
       renderMissingState('Barang ini sudah dikembalikan kepada pemiliknya, sehingga pengajuan baru tidak lagi diterima.');
+      return;
+    }
+    if (item.tipe !== 'Hilang' && itemStatusLower === 'diklaim') {
+      renderMissingState('Barang ini sedang dalam proses verifikasi klaim dengan pengklaim lain.');
+      return;
+    }
+    if (item.tipe === 'Hilang' && itemStatusLower === 'ditemukan') {
+      renderMissingState('Barang hilang ini sudah dikonfirmasi ditemukan dan sedang dalam proses serah terima.');
       return;
     }
 
@@ -162,6 +171,8 @@
       e.preventDefault();
       const inputUtama = document.getElementById('ciri-rahasia').value.trim();
       const catatan = document.getElementById('catatan').value.trim();
+      const buktiInput = document.getElementById('bukti');
+      const buktiFile = (buktiInput && buktiInput.files && buktiInput.files[0]) ? buktiInput.files[0] : null;
 
       if (!inputUtama) {
         showFormError(
@@ -171,15 +182,37 @@
         return;
       }
 
+      if (buktiFile) {
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+        if (!allowedTypes.includes(buktiFile.type)) {
+          showFormError(formKlaim, 'Format foto bukti harus JPG, PNG, atau WebP.');
+          return;
+        }
+        if (buktiFile.size > 5 * 1024 * 1024) {
+          showFormError(formKlaim, 'Ukuran foto bukti maksimal 5 MB.');
+          return;
+        }
+      }
+
       if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.textContent = 'Membuka ruang chat...';
       }
 
       try {
-        const result = isLostItem
-          ? await api.chat.start(item.id, '', catatan, inputUtama)
-          : await api.chat.start(item.id, inputUtama, catatan);
+        const formData = new FormData();
+        formData.append('laporan_id', String(item.id));
+        formData.append('catatan', catatan);
+        if (isLostItem) {
+          formData.append('lokasi_temuan', inputUtama);
+        } else {
+          formData.append('ciri_rahasia', inputUtama);
+        }
+        if (buktiFile) {
+          formData.append('bukti', buktiFile);
+        }
+
+        const result = await api.chat.start(formData);
         window.location.href = `../chat/chat.html?conv=${encodeURIComponent(result.conversation_id)}`;
       } catch (err) {
         if (err.status === 401) {

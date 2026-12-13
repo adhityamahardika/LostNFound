@@ -40,6 +40,13 @@ try {
     $sqlContent = file_get_contents($sqlFile);
     // Pisahkan query berdasarkan titik koma (agar dieksekusi satu per satu dengan aman)
     $pdo->exec($sqlContent);
+
+    // Pastikan kolom attachment pada tabel messages tersedia untuk DB yang sudah terlanjur dibuat
+    $colCheck = $pdo->query("SHOW COLUMNS FROM `messages` LIKE 'attachment'");
+    if (!$colCheck->fetch()) {
+        $pdo->exec("ALTER TABLE `messages` ADD COLUMN `attachment` VARCHAR(255) DEFAULT NULL AFTER `message`");
+    }
+
     echo "[✓] Tabel 'users', 'laporan', 'conversations', 'messages', dan data awal berhasil dibuat/diperbarui.\n";
 
     // 5. Verifikasi isi tabel
