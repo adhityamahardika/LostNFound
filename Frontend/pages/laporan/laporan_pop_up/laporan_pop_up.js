@@ -160,7 +160,11 @@
   }
 
   function resetForm() {
+    const activeTipe = document.getElementById('tipe-laporan')
+      ? document.getElementById('tipe-laporan').value
+      : 'Hilang';
     form.reset();
+    switchTab(activeTipe === 'Ditemukan' ? 'nemu' : 'hilang');
     selectedPhotos = [];
     photoInput.value = '';
     renderPhotoPreviews();

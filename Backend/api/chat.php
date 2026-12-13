@@ -209,16 +209,58 @@ if ($method === 'POST' || $method === 'PATCH') {
             sendChatError(403, 'Hanya penemu/pelapor atau petugas yang dapat memverifikasi klaim ini.');
         }
 
+        $currentLaporanStatus = trim((string)($conv['laporan_status'] ?? ''));
+        $isLostReport = (($conv['laporan_tipe'] ?? 'Ditemukan') === 'Hilang');
+
+        if ($currentLaporanStatus === 'Dikembalikan' || ($conv['status'] ?? '') === 'Selesai') {
+            sendChatError(400, 'Barang ini sudah ditandai dikembalikan.');
+        }
+
+        if ($newStatus === 'Terverifikasi') {
+            if (($conv['status'] ?? '') !== 'Menunggu') {
+                sendChatError(400, 'Percakapan ini sudah diverifikasi sebelumnya.');
+            }
+            $checkOther = $pdo->prepare("
+                SELECT `id` FROM `conversations`
+                WHERE `laporan_id` = ? AND `id` != ? AND `status` IN ('Terverifikasi', 'Selesai')
+                LIMIT 1
+            ");
+            $checkOther->execute([$conv['laporan_id'], $convId]);
+            if ($checkOther->fetch()) {
+                sendChatError(409, 'Barang ini sudah terverifikasi di percakapan lain.');
+            }
+            if ((!$isLostReport && $currentLaporanStatus === 'Diklaim') || ($isLostReport && $currentLaporanStatus === 'Ditemukan')) {
+                sendChatError(409, 'Status barang sudah diproses pada percakapan lain.');
+            }
+        } elseif ($newStatus === 'Selesai') {
+            if (($conv['status'] ?? '') === 'Menunggu') {
+                $checkOther = $pdo->prepare("
+                    SELECT `id` FROM `conversations`
+                    WHERE `laporan_id` = ? AND `id` != ? AND `status` IN ('Terverifikasi', 'Selesai')
+                    LIMIT 1
+                ");
+                $checkOther->execute([$conv['laporan_id'], $convId]);
+                if ($checkOther->fetch()) {
+                    sendChatError(409, 'Barang ini sedang diproses di percakapan lain.');
+                }
+            }
+        }
+
         try {
             $pdo->beginTransaction();
 
             $updConv = $pdo->prepare("UPDATE `conversations` SET `status` = ?, `updated_at` = NOW() WHERE `id` = ?");
             $updConv->execute([$newStatus, $convId]);
 
-            $isLostReport = (($conv['laporan_tipe'] ?? 'Ditemukan') === 'Hilang');
             if ($newStatus === 'Selesai') {
                 $laporanStatus = 'Dikembalikan';
                 $sysText = 'Barang telah ditandai dikembalikan kepada pemiliknya. Terima kasih telah menggunakan LostnFound!';
+                // Tutup percakapan lain untuk laporan yang sama jika masih terbuka
+                $closeOthers = $pdo->prepare("
+                    UPDATE `conversations` SET `status` = 'Selesai', `updated_at` = NOW()
+                    WHERE `laporan_id` = ? AND `id` != ? AND `status` != 'Selesai'
+                ");
+                $closeOthers->execute([$conv['laporan_id'], $convId]);
             } elseif ($isLostReport) {
                 $laporanStatus = 'Ditemukan';
                 $sysText = 'Pemilik telah mengonfirmasi penemuan barang! Silakan lanjutkan koordinasi waktu dan tempat serah terima.';

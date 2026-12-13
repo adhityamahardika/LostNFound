@@ -19,21 +19,27 @@
     return { cls: 'badge-klaim', label: isLostReport ? 'Info Penemuan Dikirim' : 'Menunggu Verifikasi Penemu' };
   }
 
-  function buildStepper(status) {
+  function buildStepper(status, tipe) {
     const { escapeHTML } = window.LostnFoundUtils;
     const s = String(status || 'Hilang').toLowerCase();
+    const isLostType = String(tipe || s).toLowerCase() === 'hilang';
     const isReturned = s === 'dikembalikan';
     const isClaimed = s === 'diklaim';
     const isFound = s === 'ditemukan';
 
-    const steps = s === 'hilang'
+    const steps = isLostType
       ? ['Dilaporkan', 'Ditemukan', 'Verifikasi', 'Dikembalikan']
       : ['Dilaporkan', 'Klaim Masuk', 'Serah Terima', 'Dikembalikan'];
 
     let activeStep = 1;
-    if (isFound) activeStep = 2;
-    else if (isClaimed) activeStep = 3;
-    else if (isReturned) activeStep = 4;
+    if (isReturned) {
+      activeStep = 4;
+    } else if (isLostType) {
+      if (isFound) activeStep = 2;
+      else if (isClaimed) activeStep = 3;
+    } else if (isClaimed) {
+      activeStep = 2;
+    }
 
     return `
       <div class="status-stepper" aria-label="Alur Status Barang">
@@ -143,7 +149,7 @@
             </span>
           </div>
 
-          ${buildStepper(item.status)}
+          ${buildStepper(item.status, item.tipe)}
           ${secretHtml}
 
           <div class="card-actions-row">

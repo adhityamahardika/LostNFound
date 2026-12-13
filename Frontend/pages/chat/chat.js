@@ -218,13 +218,17 @@ document.addEventListener('DOMContentLoaded', function () {
       : '../laporan/laporan_page/laporan.html';
 
     const isLostReport = (c.laporanTipe === 'Hilang');
+    const isItemOpen = isLostReport ? (c.itemStatus === 'Hilang') : (c.itemStatus === 'Ditemukan');
+    const canVerifyThisRoom = c.status === 'Menunggu' && isItemOpen;
+    const canCompleteThisRoom = c.itemStatus !== 'Dikembalikan' && c.status !== 'Selesai' && (c.status === 'Terverifikasi' || isItemOpen);
+
     let ownerButtons = '';
     if (c.isOwner || (user && user.accessRole === 'admin')) {
-      if (c.status === 'Menunggu') {
+      if (canVerifyThisRoom) {
         const verifyLabel = isLostReport ? 'Konfirmasi Barang Ketemu' : 'Setujui Klaim';
         ownerButtons += `<button type="button" class="btn-ctx btn-ctx--verify" data-conv-status="Terverifikasi">${verifyLabel}</button>`;
       }
-      if (c.status !== 'Selesai') {
+      if (canCompleteThisRoom) {
         ownerButtons += `<button type="button" class="btn-ctx btn-ctx--done" data-conv-status="Selesai">Tandai Dikembalikan</button>`;
       }
     }
@@ -408,7 +412,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       if (data.conversation) {
         const idx = chats.findIndex(function (x) { return String(x.id) === String(activeId); });
-        if (idx !== -1 && chats[idx].status !== data.conversation.status) {
+        if (idx !== -1 && (chats[idx].status !== data.conversation.status || chats[idx].itemStatus !== data.conversation.itemStatus)) {
           chats[idx] = data.conversation;
           renderRoomHeaderAndContext(data.conversation);
           listNeedsRefresh = true;
@@ -494,9 +498,13 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!btn || !activeId) return;
 
     const newStatus = btn.dataset.convStatus;
+    const activeConv = chats.find(function (x) { return String(x.id) === String(activeId); });
+    const isLostReport = Boolean(activeConv && activeConv.laporanTipe === 'Hilang');
     const confirmMsg = newStatus === 'Selesai'
       ? 'Tandai barang ini sudah selesai dikembalikan kepada pemiliknya?'
-      : 'Setujui kecocokan ciri rahasia dan verifikasi klaim ini?';
+      : (isLostReport
+          ? 'Konfirmasi bahwa penemu di chat ini benar menemukan barang Anda?'
+          : 'Setujui kecocokan ciri rahasia dan verifikasi klaim ini?');
 
     if (!confirm(confirmMsg)) return;
 
@@ -506,7 +514,9 @@ document.addEventListener('DOMContentLoaded', function () {
       await loadConversations();
       await openChat(activeId);
       showBanner(
-        newStatus === 'Selesai' ? 'Barang berhasil ditandai dikembalikan.' : 'Klaim berhasil diverifikasi.',
+        newStatus === 'Selesai'
+          ? 'Barang berhasil ditandai dikembalikan.'
+          : (isLostReport ? 'Penemuan barang berhasil dikonfirmasi.' : 'Klaim berhasil diverifikasi.'),
         true
       );
     } catch (err) {

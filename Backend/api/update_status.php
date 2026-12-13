@@ -85,8 +85,28 @@ try {
         exit;
     }
 
+    $pdo->beginTransaction();
+
     $stmt = $pdo->prepare("UPDATE `laporan` SET `status` = ? WHERE `id` = ?");
     $stmt->execute([$status, $id]);
+
+    if ($status === 'Dikembalikan') {
+        $stmtOpenConvs = $pdo->prepare("SELECT `id` FROM `conversations` WHERE `laporan_id` = ? AND `status` != 'Selesai'");
+        $stmtOpenConvs->execute([$id]);
+        $openConvIds = $stmtOpenConvs->fetchAll(PDO::FETCH_COLUMN);
+
+        if (!empty($openConvIds)) {
+            $updConvs = $pdo->prepare("UPDATE `conversations` SET `status` = 'Selesai', `updated_at` = NOW() WHERE `laporan_id` = ? AND `status` != 'Selesai'");
+            $updConvs->execute([$id]);
+
+            $insSys = $pdo->prepare("INSERT INTO `messages` (`conversation_id`, `sender_email`, `sender_type`, `message`, `is_read`) VALUES (?, 'system', 'sys', ?, 1)");
+            foreach ($openConvIds as $cid) {
+                $insSys->execute([(int)$cid, 'Laporan barang ini telah ditandai selesai/dikembalikan.']);
+            }
+        }
+    }
+
+    $pdo->commit();
 
     echo json_encode([
         'success' => true,
@@ -95,6 +115,9 @@ try {
         'status'  => $status
     ]);
 } catch (PDOException $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     http_response_code(500);
     echo json_encode([
         'success' => false,

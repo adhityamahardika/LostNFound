@@ -314,9 +314,17 @@
 
     if (values[0]) values[0].textContent = item.jenis || '-';
     if (values[1]) values[1].textContent = formatDate(item.tanggal, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    if (values[2]) values[2].textContent = item.waktu || 'Sekitar 08.30';
+    if (values[2]) values[2].textContent = isLost ? 'Barang Hilang' : 'Barang Temuan';
     if (values[3]) values[3].textContent = item.lokasi || '-';
-    if (values[4]) values[4].textContent = isLost ? (item.status === 'Ditemukan' ? 'Sudah ditemukan, menunggu serah terima' : 'Masih dalam pencarian pemilik') : (item.penitipan || 'Pos satpam, gerbang utama');
+    if (values[4]) {
+      if (isLost) {
+        if (item.status === 'Dikembalikan') values[4].textContent = 'Sudah dikembalikan ke pemilik';
+        else if (item.status === 'Ditemukan' || item.status === 'Diklaim') values[4].textContent = 'Sudah ditemukan, menunggu serah terima';
+        else values[4].textContent = 'Masih dalam pencarian pemilik';
+      } else {
+        values[4].textContent = item.penitipan || '-';
+      }
+    }
     if (values[5]) values[5].textContent = item.pelapor_name || 'Civitas Kampus';
 
     const descEl = document.querySelector('.item-desc');
@@ -393,7 +401,7 @@
         img: fotos[0],
         fotos: fotos,
         deskripsi: itm.deskripsi,
-        penitipan: itm.penitipan || (itm.status === 'Hilang' ? '-' : 'Pos Satpam, gerbang utama'),
+        penitipan: itm.penitipan || '-',
         pelapor_email: itm.pelapor_email || '',
         pelapor_name: itm.pelapor_name || 'Civitas Kampus'
       });

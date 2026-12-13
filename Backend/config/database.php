@@ -4,6 +4,8 @@
 // LostnFound System
 // ==============================================================================
 
+date_default_timezone_set('Asia/Makassar');
+
 // Set CORS headers agar frontend dapat mengakses API beserta cookie session
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 if (!empty($origin)) {
