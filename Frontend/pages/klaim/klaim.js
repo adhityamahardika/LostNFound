@@ -1,5 +1,5 @@
 // ==============================================================================
-// Ajukan Klaim Barang (Murni terhubung ke Backend MySQL via LostnFoundAPI)
+// Ajukan Klaim (Barang Ditemukan) / Konfirmasi Penemuan (Barang Hilang)
 // ==============================================================================
 (function () {
   'use strict';
@@ -22,27 +22,71 @@
     if (!container) return;
     container.innerHTML = `
       <div style="text-align:center;padding:3rem 1rem;background:#fff;border:1px solid var(--border-subtle,#d0e4e8);border-radius:14px;">
-        <h2 style="margin:0 0 0.5rem;">Barang Tidak Tersedia</h2>
+        <h2 style="margin:0 0 0.5rem;">Laporan Tidak Tersedia</h2>
         <p style="color:var(--muted,#6b7280);margin:0 0 1.25rem;">${escapeHTML(message)}</p>
         <a href="../laporan/laporan_page/laporan.html" class="btn btn--primary">Kembali ke Daftar Barang</a>
       </div>
     `;
   }
 
+  function applyLostItemMode(item) {
+    document.title = `Laporkan Penemuan ${item.nama} - LostnFound`;
+
+    document.getElementById('klaim-page-title').textContent = 'Konfirmasi Penemuan Barang';
+    document.getElementById('klaim-page-subtitle').textContent =
+      'Beritahu pemilik bahwa Anda menemukan atau melihat barang yang dilaporkan hilang ini.';
+
+    document.getElementById('meta-label-lokasi').textContent = 'Lokasi Terakhir Hilang';
+    document.getElementById('meta-label-tanggal').textContent = 'Tanggal Hilang';
+
+    document.getElementById('form-section-title').textContent = 'Informasi Penemuan & Serah Terima';
+    document.getElementById('form-section-intro').textContent =
+      'Jelaskan di mana Anda menemukan barang ini dan di mana barang sekarang disimpan/dititipkan agar pemilik dapat memverifikasi dan mengambilnya.';
+
+    const petunjukGroup = document.getElementById('group-petunjuk');
+    if (petunjukGroup) petunjukGroup.hidden = true;
+
+    const labelField = document.getElementById('label-ciri-rahasia');
+    labelField.innerHTML = 'Lokasi Ditemukan &amp; Penitipan Sekarang <span class="required" aria-hidden="true">*</span>';
+
+    const textareaField = document.getElementById('ciri-rahasia');
+    textareaField.placeholder = 'Contoh: Ditemukan di meja Kantin Utama pukul 10.00, saat ini sudah saya titipkan di Pos Satpam Depan.';
+
+    document.getElementById('hint-ciri-rahasia').textContent =
+      'Sebutkan lokasi penemuan, kondisi barang, serta lokasi penitipan atau ketersediaan Anda untuk menyerahkan barang.';
+
+    document.getElementById('label-bukti').textContent = 'Foto Barang Temuan (Opsional)';
+    document.getElementById('hint-bukti').textContent =
+      'Unggah foto kondisi barang saat ditemukan untuk membantu pemilik memastikan kecocokan. Maksimal 5 MB.';
+
+    document.getElementById('catatan').placeholder =
+      'Tambahkan informasi jam bisa dihubungi atau lokasi aman serah terima di kampus...';
+
+    document.getElementById('checkbox-text').textContent =
+      'Saya menyatakan benar menemukan/mengetahui keberadaan barang ini dan bersedia mengembalikannya kepada pemilik sah.';
+
+    document.getElementById('btn-submit-klaim').textContent = 'Kirim Info Penemuan & Hubungi Pemilik';
+    document.getElementById('klaim-info-box').innerHTML =
+      '<strong>Info:</strong> Setelah mengirim informasi penemuan, Anda akan diarahkan ke ruang Chat dengan pemilik barang untuk verifikasi dan serah terima.';
+  }
+
   document.addEventListener('DOMContentLoaded', async function () {
     const { escapeHTML, formatDate, formatKodeLaporan, resolveImgUrl } = window.LostnFoundUtils;
     const api = window.LostnFoundAPI;
 
+    let currentUser = null;
     try {
       const authData = await api.auth.me();
       if (!authData.authenticated || !authData.user) {
-        alert('Silakan masuk (login) terlebih dahulu sebelum mengajukan klaim barang.');
+        alert('Silakan masuk (login) terlebih dahulu.');
         window.location.href = '../login/login.html';
         return;
       }
+      currentUser = authData.user;
     } catch (_) {
-      if (!window.LostnFoundAuth || !window.LostnFoundAuth.getUser()) {
-        alert('Silakan masuk (login) terlebih dahulu sebelum mengajukan klaim barang.');
+      currentUser = window.LostnFoundAuth ? window.LostnFoundAuth.getUser() : null;
+      if (!currentUser) {
+        alert('Silakan masuk (login) terlebih dahulu.');
         window.location.href = '../login/login.html';
         return;
       }
@@ -61,11 +105,13 @@
       const itm = res.data;
       item = {
         id: itm.id,
+        tipe: itm.tipe || (itm.status === 'Ditemukan' ? 'Ditemukan' : 'Hilang'),
         nama: itm.nama || itm.nama_barang,
         jenis: itm.jenis || itm.jenis_barang || 'Lainnya',
         lokasi: itm.lokasi || '-',
         tanggal: itm.tanggal,
         status: itm.status || 'Ditemukan',
+        pelapor_email: itm.pelapor_email || '',
         img: resolveImgUrl(itm.foto || itm.img),
         petunjuk: `Sebutkan ciri khusus, warna spesifik, nomor seri, atau isi bagian dalam pada ${itm.nama || itm.nama_barang} yang tidak tampak di foto.`
       };
@@ -74,6 +120,18 @@
       return;
     }
 
+    if (currentUser && currentUser.email && item.pelapor_email &&
+        currentUser.email.toLowerCase() === item.pelapor_email.toLowerCase()) {
+      renderMissingState('Ini adalah laporan Anda sendiri. Anda tidak dapat mengajukan klaim atau konfirmasi penemuan pada laporan yang Anda buat sendiri.');
+      return;
+    }
+
+    if (String(item.status || '').toLowerCase() === 'dikembalikan') {
+      renderMissingState('Barang ini sudah dikembalikan kepada pemiliknya, sehingga pengajuan baru tidak lagi diterima.');
+      return;
+    }
+
+    const isLostItem = (item.tipe === 'Hilang');
     const kodeLaporan = formatKodeLaporan(item.id, item.tanggal);
     const imgContainer = document.getElementById('klaim-img-container');
     if (imgContainer) {
@@ -93,16 +151,23 @@
     document.getElementById('verification-question').textContent = item.petunjuk;
     document.getElementById('btn-batal-klaim').href = `../laporan/detail_barang/detail_barang.html?id=${encodeURIComponent(item.id)}`;
 
+    if (isLostItem) {
+      applyLostItemMode(item);
+    }
+
     const formKlaim = document.getElementById('form-klaim');
     const submitBtn = document.getElementById('btn-submit-klaim');
 
     formKlaim.addEventListener('submit', async function (e) {
       e.preventDefault();
-      const ciriRahasia = document.getElementById('ciri-rahasia').value.trim();
+      const inputUtama = document.getElementById('ciri-rahasia').value.trim();
       const catatan = document.getElementById('catatan').value.trim();
 
-      if (!ciriRahasia) {
-        showFormError(formKlaim, 'Jawaban ciri rahasia wajib diisi.');
+      if (!inputUtama) {
+        showFormError(
+          formKlaim,
+          isLostItem ? 'Lokasi ditemukan / penitipan wajib diisi.' : 'Jawaban ciri rahasia wajib diisi.'
+        );
         return;
       }
 
@@ -112,7 +177,9 @@
       }
 
       try {
-        const result = await api.chat.start(item.id, ciriRahasia, catatan);
+        const result = isLostItem
+          ? await api.chat.start(item.id, '', catatan, inputUtama)
+          : await api.chat.start(item.id, inputUtama, catatan);
         window.location.href = `../chat/chat.html?conv=${encodeURIComponent(result.conversation_id)}`;
       } catch (err) {
         if (err.status === 401) {
@@ -120,10 +187,12 @@
           window.location.href = '../login/login.html';
           return;
         }
-        showFormError(formKlaim, err.message || 'Gagal mengajukan klaim.');
+        showFormError(formKlaim, err.message || 'Gagal mengirim pengajuan.');
         if (submitBtn) {
           submitBtn.disabled = false;
-          submitBtn.textContent = 'Ajukan Klaim & Hubungi Penemu';
+          submitBtn.textContent = isLostItem
+            ? 'Kirim Info Penemuan & Hubungi Pemilik'
+            : 'Ajukan Klaim & Hubungi Penemu';
         }
       }
     });

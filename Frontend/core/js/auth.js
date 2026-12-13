@@ -316,6 +316,7 @@
         setUser(data.user);
         updateNavbar();
         refreshUnreadChatBadge();
+        window.dispatchEvent(new CustomEvent('lostnfound:auth-synced', { detail: data.user }));
         if (paths.isProfile) {
           if (isAdminUser(data.user)) {
             window.location.replace(paths.admin);

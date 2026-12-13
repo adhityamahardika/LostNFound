@@ -12,11 +12,11 @@
     return { cls: 'badge-hilang', label: 'Hilang (Aktif Dicari)' };
   }
 
-  function claimBadgeInfo(convStatus) {
+  function claimBadgeInfo(convStatus, isLostReport) {
     const s = String(convStatus || 'Menunggu');
     if (s === 'Selesai') return { cls: 'badge-kembali', label: 'Selesai Dikembalikan' };
-    if (s === 'Terverifikasi') return { cls: 'badge-ditemukan', label: 'Klaim Disetujui' };
-    return { cls: 'badge-klaim', label: 'Menunggu Verifikasi Penemu' };
+    if (s === 'Terverifikasi') return { cls: 'badge-ditemukan', label: isLostReport ? 'Dikonfirmasi Pemilik' : 'Klaim Disetujui' };
+    return { cls: 'badge-klaim', label: isLostReport ? 'Info Penemuan Dikirim' : 'Menunggu Verifikasi Penemu' };
   }
 
   function buildStepper(status) {
@@ -177,7 +177,9 @@
     }
 
     container.innerHTML = claims.map(function (c) {
-      const badge = claimBadgeInfo(c.status);
+      const isLostReport = (c.laporanTipe === 'Hilang');
+      const badge = claimBadgeInfo(c.status, isLostReport);
+      const roleLabel = isLostReport ? 'Pemilik' : 'Penemu/Pelapor';
 
       return `
         <article class="item-report-card">
@@ -189,9 +191,9 @@
                 </svg>
               </div>
               <div class="card-title-group">
-                <h3>${escapeHTML(c.itemTitle || 'Barang Temuan')}</h3>
+                <h3>${escapeHTML(c.itemTitle || 'Barang')}</h3>
                 <div class="card-meta-inline">
-                  <span>Penemu/Pelapor: <strong>${escapeHTML(c.otherName || 'Civitas Kampus')}</strong></span>
+                  <span>${roleLabel}: <strong>${escapeHTML(c.otherName || 'Civitas Kampus')}</strong></span>
                   <span>Lokasi: ${escapeHTML(c.itemLokasi || '-')}</span>
                   <span>Kode: <strong>${escapeHTML(c.itemCode || '-')}</strong></span>
                 </div>

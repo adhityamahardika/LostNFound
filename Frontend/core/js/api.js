@@ -166,13 +166,14 @@
           }
         });
       },
-      start: function (laporanId, ciriRahasia, catatan) {
+      start: function (laporanId, ciriRahasia, catatan, lokasiTemuan) {
         return request('chat.php', {
           method: 'POST',
           params: { action: 'start' },
           body: {
             laporan_id: Number(laporanId),
             ciri_rahasia: ciriRahasia || '',
+            lokasi_temuan: lokasiTemuan || '',
             catatan: catatan || ''
           }
         });

@@ -215,13 +215,20 @@ if ($method === 'POST' || $method === 'PATCH') {
             $updConv = $pdo->prepare("UPDATE `conversations` SET `status` = ?, `updated_at` = NOW() WHERE `id` = ?");
             $updConv->execute([$newStatus, $convId]);
 
-            $laporanStatus = ($newStatus === 'Selesai') ? 'Dikembalikan' : 'Diklaim';
+            $isLostReport = (($conv['laporan_tipe'] ?? 'Ditemukan') === 'Hilang');
+            if ($newStatus === 'Selesai') {
+                $laporanStatus = 'Dikembalikan';
+                $sysText = 'Barang telah ditandai dikembalikan kepada pemiliknya. Terima kasih telah menggunakan LostnFound!';
+            } elseif ($isLostReport) {
+                $laporanStatus = 'Ditemukan';
+                $sysText = 'Pemilik telah mengonfirmasi penemuan barang! Silakan lanjutkan koordinasi waktu dan tempat serah terima.';
+            } else {
+                $laporanStatus = 'Diklaim';
+                $sysText = 'Penemu telah menyetujui verifikasi klaim! Silakan sepakati lokasi dan waktu serah terima di area kampus.';
+            }
+
             $updLap = $pdo->prepare("UPDATE `laporan` SET `status` = ? WHERE `id` = ?");
             $updLap->execute([$laporanStatus, $conv['laporan_id']]);
-
-            $sysText = ($newStatus === 'Selesai')
-                ? 'Barang telah ditandai dikembalikan kepada pemiliknya. Terima kasih telah menggunakan LostnFound!'
-                : 'Penemu telah menyetujui verifikasi klaim! Silakan sepakati lokasi dan waktu serah terima di area kampus.';
 
             $insSys = $pdo->prepare("INSERT INTO `messages` (`conversation_id`, `sender_email`, `sender_type`, `message`, `is_read`) VALUES (?, 'system', 'sys', ?, 1)");
             $insSys->execute([$convId, $sysText]);
@@ -243,9 +250,10 @@ if ($method === 'POST' || $method === 'PATCH') {
 
     // B. Mulai atau ambil percakapan untuk suatu laporan (dari klaim.html / detail_barang)
     if ($action === 'start') {
-        $laporanId   = (int)($inputData['laporan_id'] ?? $inputData['id'] ?? 0);
-        $ciriRahasia = trim($inputData['ciri_rahasia'] ?? '');
-        $catatan     = trim($inputData['catatan'] ?? '');
+        $laporanId    = (int)($inputData['laporan_id'] ?? $inputData['id'] ?? 0);
+        $ciriRahasia  = trim($inputData['ciri_rahasia'] ?? '');
+        $lokasiTemuan = trim($inputData['lokasi_temuan'] ?? '');
+        $catatan      = trim($inputData['catatan'] ?? '');
 
         if ($laporanId <= 0) {
             sendChatError(400, 'ID laporan tidak valid.');
@@ -259,6 +267,7 @@ if ($method === 'POST' || $method === 'PATCH') {
             sendChatError(404, 'Laporan barang tidak ditemukan.');
         }
 
+        $isLostReport = (($laporan['tipe'] ?? 'Ditemukan') === 'Hilang');
         $pelaporEmail = trim($laporan['pelapor_email'] ?? '');
         $pelaporName  = trim($laporan['pelapor_name'] ?? 'Civitas Kampus');
         if ($pelaporEmail === '') {
@@ -267,11 +276,14 @@ if ($method === 'POST' || $method === 'PATCH') {
         }
 
         if (strtolower($pelaporEmail) === strtolower($sessionUser['email'])) {
-            sendChatError(400, 'Anda tidak dapat mengajukan klaim pada laporan yang Anda buat sendiri.');
+            $selfErr = $isLostReport
+                ? 'Anda tidak dapat melaporkan penemuan pada laporan yang Anda buat sendiri.'
+                : 'Anda tidak dapat mengajukan klaim pada laporan yang Anda buat sendiri.';
+            sendChatError(400, $selfErr);
         }
 
         try {
-            // Cek apakah room antara barang & pengklaim ini sudah ada
+            // Cek apakah room antara barang & pengklaim/penemu ini sudah ada
             $checkStmt = $pdo->prepare("
                 SELECT `id` FROM `conversations`
                 WHERE `laporan_id` = ? AND LOWER(`pengklaim_email`) = LOWER(?)
@@ -298,14 +310,19 @@ if ($method === 'POST' || $method === 'PATCH') {
                 ]);
                 $convId = (int)$pdo->lastInsertId();
 
-                $sysMsg = 'Klaim diajukan untuk "' . $laporan['nama_barang'] . '". Sebutkan ciri yang tidak terlihat di foto untuk verifikasi.';
+                $sysMsg = $isLostReport
+                    ? 'Kabar penemuan dikirim untuk "' . $laporan['nama_barang'] . '". Silakan koordinasikan verifikasi dan serah terima dengan pemilik.'
+                    : 'Klaim diajukan untuk "' . $laporan['nama_barang'] . '". Sebutkan ciri yang tidak terlihat di foto untuk verifikasi.';
                 $insSys = $pdo->prepare("INSERT INTO `messages` (`conversation_id`, `sender_email`, `sender_type`, `message`, `is_read`) VALUES (?, 'system', 'sys', ?, 1)");
                 $insSys->execute([$convId, $sysMsg]);
             }
 
-            // Jika pengklaim mengisi ciri rahasia di form klaim, kirim sebagai pesan pertama
-            if ($ciriRahasia !== '') {
-                $claimText = 'Halo, saya mengajukan klaim kepemilikan untuk "' . $laporan['nama_barang'] . '". Ciri khusus barang: ' . $ciriRahasia;
+            // Kirim pesan pembuka sesuai jenis laporan (Hilang vs Ditemukan)
+            $detailInfo = $isLostReport ? ($lokasiTemuan !== '' ? $lokasiTemuan : $ciriRahasia) : $ciriRahasia;
+            if ($detailInfo !== '') {
+                $claimText = $isLostReport
+                    ? 'Halo, saya menemukan barang "' . $laporan['nama_barang'] . '" yang Anda laporkan hilang. Info lokasi/penitipan: ' . $detailInfo
+                    : 'Halo, saya mengajukan klaim kepemilikan untuk "' . $laporan['nama_barang'] . '". Ciri khusus barang: ' . $detailInfo;
                 if ($catatan !== '') {
                     $claimText .= "\nCatatan tambahan: " . $catatan;
                 }
@@ -444,8 +461,14 @@ function fetchConversationWithItem($pdo, $convId) {
 
 function formatConversation($row, $viewerEmail) {
     $isOwner = strtolower($row['pelapor_email']) === strtolower($viewerEmail);
+    $isLostReport = (($row['laporan_tipe'] ?? 'Ditemukan') === 'Hilang');
     $otherName = $isOwner ? $row['pengklaim_name'] : $row['pelapor_name'];
-    $otherRoleLabel = $isOwner ? 'Pengklaim · identitas dijaga' : 'Penemu / Pelapor · identitas dijaga';
+
+    if ($isLostReport) {
+        $otherRoleLabel = $isOwner ? 'Penemu · identitas dijaga' : 'Pemilik Barang · identitas dijaga';
+    } else {
+        $otherRoleLabel = $isOwner ? 'Pengklaim · identitas dijaga' : 'Penemu / Pelapor · identitas dijaga';
+    }
 
     $tglKode = str_replace('-', '', $row['laporan_tanggal'] ?? '20261001');
     $itemCode = 'LF-' . $tglKode . '-' . str_pad((string)$row['laporan_id'], 3, '0', STR_PAD_LEFT);
@@ -458,6 +481,7 @@ function formatConversation($row, $viewerEmail) {
     return [
         'id'              => (int)$row['id'],
         'laporanId'       => (int)$row['laporan_id'],
+        'laporanTipe'     => $row['laporan_tipe'] ?? 'Ditemukan',
         'itemCode'        => $itemCode,
         'itemTitle'       => $row['nama_barang'] ?? 'Barang',
         'itemLokasi'      => $row['laporan_lokasi'] ?? '-',

@@ -76,6 +76,14 @@
     return Boolean(window.LostnFoundAuth && window.LostnFoundAuth.getUser());
   }
 
+  function isItemOwner(itemData) {
+    const user = window.LostnFoundAuth ? window.LostnFoundAuth.getUser() : null;
+    return Boolean(
+      user && itemData && itemData.pelapor_email && user.email &&
+      user.email.toLowerCase() === itemData.pelapor_email.toLowerCase()
+    );
+  }
+
   function updateHapusButtonVisibility(itemData) {
     const hapusBtn = document.getElementById('btn-hapus');
     if (!hapusBtn) return;
@@ -87,10 +95,7 @@
     }
 
     const isAdmin = user.accessRole === 'admin';
-    const isOwner = Boolean(
-      itemData && itemData.pelapor_email && user.email &&
-      user.email.toLowerCase() === itemData.pelapor_email.toLowerCase()
-    );
+    const isOwner = isItemOwner(itemData);
 
     if (isAdmin || isOwner) {
       hapusBtn.style.display = 'inline-flex';
@@ -98,6 +103,90 @@
     } else {
       hapusBtn.style.display = 'none';
     }
+  }
+
+  async function handleOwnerStatusChange(itemId, newStatus, btn) {
+    const confirmText = newStatus === 'Dikembalikan'
+      ? 'Tandai barang ini sudah dikembalikan ke pemiliknya?'
+      : 'Konfirmasi bahwa barang hilang ini telah ditemukan?';
+    if (!confirm(confirmText)) return;
+
+    const originalText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Memproses...';
+
+    try {
+      await window.LostnFoundAPI.status.update(itemId, newStatus);
+      await loadItemDetailAsync();
+    } catch (err) {
+      alert(err.message || 'Gagal memperbarui status barang.');
+      btn.disabled = false;
+      btn.textContent = originalText;
+    }
+  }
+
+  function configureOwnerControls(itemData) {
+    const oldFound = document.getElementById('btn-owner-found');
+    const oldReturned = document.getElementById('btn-owner-returned');
+    if (oldFound) oldFound.remove();
+    if (oldReturned) oldReturned.remove();
+
+    const klaimBtnEl = document.getElementById('btn-klaim');
+    const reportBtnEl = document.getElementById('btn-report');
+    const hapusBtnEl = document.getElementById('btn-hapus');
+    const actionsEl = document.querySelector('.action-buttons');
+    const warn = document.querySelector('.claim-warning');
+
+    const isOwner = isItemOwner(itemData);
+    const isReturned = String(itemData && itemData.status || '').toLowerCase() === 'dikembalikan';
+
+    if (reportBtnEl) {
+      reportBtnEl.style.display = isOwner ? 'none' : '';
+    }
+
+    if (!isOwner) {
+      if (klaimBtnEl) klaimBtnEl.style.display = '';
+      return;
+    }
+
+    // Pemilik laporan tidak boleh mengajukan klaim / penemuan pada laporannya sendiri
+    if (klaimBtnEl) {
+      klaimBtnEl.style.display = 'none';
+    }
+
+    if (isReturned || !actionsEl) {
+      return;
+    }
+
+    const isLost = (itemData.tipe === 'Hilang');
+    if (warn) {
+      warn.classList.remove('is-returned');
+      warn.innerHTML = isLost
+        ? '<strong>Ini laporan Anda sendiri</strong><br>Anda tidak dapat mengajukan penemuan pada laporan sendiri. Konfirmasikan di bawah jika barang sudah ditemukan atau dikembalikan.'
+        : '<strong>Ini laporan Anda sendiri</strong><br>Anda tidak dapat mengklaim laporan sendiri. Jika barang sudah diserahkan kepada pemiliknya, tandai sebagai dikembalikan.';
+    }
+
+    if (isLost && String(itemData.status || '').toLowerCase() === 'hilang') {
+      const btnFound = document.createElement('button');
+      btnFound.type = 'button';
+      btnFound.id = 'btn-owner-found';
+      btnFound.className = 'btn-primary';
+      btnFound.textContent = 'Konfirmasi Telah Ketemu';
+      btnFound.addEventListener('click', function () {
+        handleOwnerStatusChange(itemData.id, 'Ditemukan', btnFound);
+      });
+      actionsEl.insertBefore(btnFound, hapusBtnEl || null);
+    }
+
+    const btnReturned = document.createElement('button');
+    btnReturned.type = 'button';
+    btnReturned.id = 'btn-owner-returned';
+    btnReturned.className = (isLost && String(itemData.status || '').toLowerCase() === 'hilang') ? 'btn-secondary' : 'btn-primary';
+    btnReturned.textContent = 'Tandai Dikembalikan';
+    btnReturned.addEventListener('click', function () {
+      handleOwnerStatusChange(itemData.id, 'Dikembalikan', btnReturned);
+    });
+    actionsEl.insertBefore(btnReturned, hapusBtnEl || null);
   }
 
   function applyStatusState(data) {
@@ -108,7 +197,13 @@
     const steps = document.querySelectorAll('.timeline-step');
     const lines = document.querySelectorAll('.timeline-line');
 
+    const isLost = (data.tipe === 'Hilang');
+    const stepLabels = isLost
+      ? ['Dilaporkan', 'Ditemukan', 'Serah Terima', 'Dikembalikan']
+      : ['Dilaporkan', 'Dititipkan', 'Diklaim', 'Dikembalikan'];
     steps.forEach(function (step, i) {
+      const labelEl = step.querySelector('span');
+      if (labelEl && stepLabels[i]) labelEl.textContent = stepLabels[i];
       step.classList.toggle('active', i < activeCount);
       if (i === activeCount - 1) step.setAttribute('aria-current', 'step');
       else step.removeAttribute('aria-current');
@@ -128,7 +223,7 @@
     if (warn) {
       warn.classList.add('is-returned');
       warn.innerHTML = '<strong>Barang sudah dikembalikan</strong><br>' +
-        'Barang ini sudah diserahkan kepada pemiliknya, jadi klaim baru tidak lagi diterima.';
+        'Barang ini sudah diserahkan kepada pemiliknya, jadi pengajuan baru tidak lagi diterima.';
     }
 
     const klaim = document.getElementById('btn-klaim');
@@ -176,17 +271,32 @@
       idEl.textContent = 'Kode laporan ' + formatKodeLaporan(item.id, item.tanggal);
     }
 
+    const isLost = (item.tipe === 'Hilang');
+    const labels = document.querySelectorAll('.info-label');
     const values = document.querySelectorAll('.info-value');
     values.forEach(function (v) { v.classList.remove('skeleton', 'skeleton-value'); });
+
+    if (labels[1]) labels[1].textContent = isLost ? 'Tanggal hilang' : 'Tanggal ditemukan';
+    if (labels[3]) labels[3].textContent = isLost ? 'Lokasi terakhir terlihat' : 'Lokasi ditemukan';
+    if (labels[4]) labels[4].textContent = isLost ? 'Status pencarian' : 'Barang sekarang di';
+
     if (values[0]) values[0].textContent = item.jenis || '-';
     if (values[1]) values[1].textContent = formatDate(item.tanggal, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     if (values[2]) values[2].textContent = item.waktu || 'Sekitar 08.30';
     if (values[3]) values[3].textContent = item.lokasi || '-';
-    if (values[4]) values[4].textContent = item.penitipan || (item.status === 'Hilang' ? '-' : 'Pos satpam, gerbang utama');
+    if (values[4]) values[4].textContent = isLost ? (item.status === 'Ditemukan' ? 'Sudah ditemukan, menunggu serah terima' : 'Masih dalam pencarian pemilik') : (item.penitipan || 'Pos satpam, gerbang utama');
     if (values[5]) values[5].textContent = item.pelapor_name || 'Civitas Kampus';
 
     const descEl = document.querySelector('.item-desc');
     if (descEl) descEl.textContent = item.deskripsi || 'Tidak ada deskripsi rinci.';
+
+    const warn = document.querySelector('.claim-warning');
+    if (warn) {
+      warn.classList.remove('is-returned');
+      warn.innerHTML = isLost
+        ? '<strong>Menemukan barang ini?</strong><br>Beritahu pemilik di mana barang ditemukan atau dititipkan agar segera bisa dikembalikan.'
+        : '<strong>Ini barangmu?</strong><br>Kamu akan diminta menyebutkan ciri yang tidak terlihat di foto sebelum bisa menghubungi penemu.';
+    }
 
     const mainImage = document.getElementById('main-image');
     if (mainImage) {
@@ -204,12 +314,17 @@
 
     const klaimBtn = document.getElementById('btn-klaim');
     if (klaimBtn) {
-      klaimBtn.textContent = isLoggedIn() ? 'Ajukan Klaim' : 'Masuk untuk Klaim';
+      if (isLost) {
+        klaimBtn.textContent = isLoggedIn() ? 'Saya Menemukan Ini' : 'Masuk untuk Kabari Pemilik';
+      } else {
+        klaimBtn.textContent = isLoggedIn() ? 'Ajukan Klaim' : 'Masuk untuk Klaim';
+      }
       klaimBtn.disabled = false;
     }
 
     applyStatusState(item);
     updateHapusButtonVisibility(item);
+    configureOwnerControls(item);
   }
 
   async function loadItemDetailAsync() {
@@ -228,6 +343,7 @@
       const { resolveImgUrl } = window.LostnFoundUtils;
       renderItemDetail({
         id: itm.id,
+        tipe: itm.tipe || (itm.status === 'Ditemukan' ? 'Ditemukan' : 'Hilang'),
         nama: itm.nama || itm.nama_barang,
         jenis: itm.jenis || itm.jenis_barang,
         lokasi: itm.lokasi,
@@ -263,14 +379,18 @@
     });
   }
 
-  // Tombol Klaim
+  // Tombol Klaim / Laporkan Temuan
   const klaimBtn = document.getElementById('btn-klaim');
   if (klaimBtn) {
     klaimBtn.disabled = true;
     klaimBtn.textContent = 'Memuat...';
     klaimBtn.addEventListener('click', function () {
+      if (item && isItemOwner(item)) return;
       if (!isLoggedIn()) {
-        alert('Masuk dulu untuk mengajukan klaim.');
+        const msg = (item && item.tipe === 'Hilang')
+          ? 'Masuk dulu untuk melaporkan penemuan barang ini.'
+          : 'Masuk dulu untuk mengajukan klaim.';
+        alert(msg);
         window.location.href = '../../login/login.html';
         return;
       }
@@ -281,6 +401,13 @@
       }
     });
   }
+
+  window.addEventListener('lostnfound:auth-synced', function () {
+    if (item) {
+      updateHapusButtonVisibility(item);
+      configureOwnerControls(item);
+    }
+  });
 
   // Tombol Hapus Laporan
   const hapusBtn = document.getElementById('btn-hapus');

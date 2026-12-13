@@ -41,8 +41,8 @@
       <div class="container">
         <!-- Judul Halaman -->
         <header class="klaim-header">
-          <h1>Ajukan Klaim Barang</h1>
-          <p class="klaim-subtitle">Isi formulir di bawah untuk mengajukan klaim kepemilikan barang ini.</p>
+          <h1 id="klaim-page-title">Ajukan Klaim Barang</h1>
+          <p class="klaim-subtitle" id="klaim-page-subtitle">Isi formulir di bawah untuk mengajukan klaim kepemilikan barang ini.</p>
         </header>
 
         <!-- Kartu Ringkasan Barang -->
@@ -52,7 +52,7 @@
           </div>
           <div class="item-summary__content">
             <div class="item-summary__badges">
-              <span class="status-badge" id="klaim-item-status">Ditemukan</span>
+              <span class="status-badge" id="klaim-item-status">Memuat...</span>
             </div>
             <h2 class="item-summary__title" id="klaim-item-title">Memuat barang...</h2>
             <dl class="item-summary__meta">
@@ -61,11 +61,11 @@
                 <dd id="klaim-item-kategori">-</dd>
               </div>
               <div class="meta-row">
-                <dt>Lokasi Ditemukan</dt>
+                <dt id="meta-label-lokasi">Lokasi Ditemukan</dt>
                 <dd id="klaim-item-lokasi">-</dd>
               </div>
               <div class="meta-row">
-                <dt>Tanggal Ditemukan</dt>
+                <dt id="meta-label-tanggal">Tanggal Ditemukan</dt>
                 <dd id="klaim-item-tanggal">-</dd>
               </div>
               <div class="meta-row">
@@ -76,32 +76,32 @@
           </div>
         </article>
 
-        <!-- Form Klaim -->
+        <!-- Form Klaim / Konfirmasi Penemuan -->
         <section class="klaim-form-section">
-          <h2>Verifikasi Kepemilikan</h2>
-          <p class="form-intro">Sebutkan ciri spesifik atau rahasia dari barang ini yang tidak terlihat pada foto laporan untuk membuktikan kepemilikan Anda.</p>
+          <h2 id="form-section-title">Verifikasi Kepemilikan</h2>
+          <p class="form-intro" id="form-section-intro">Sebutkan ciri spesifik atau rahasia dari barang ini yang tidak terlihat pada foto laporan untuk membuktikan kepemilikan Anda.</p>
 
           <form class="klaim-form" id="form-klaim" action="#" method="post" enctype="multipart/form-data">
             <!-- Petunjuk Verifikasi -->
-            <div class="form-group">
+            <div class="form-group" id="group-petunjuk">
               <label class="form-label" for="verification-question">Petunjuk Verifikasi Barang</label>
               <div class="verification-question-box">
                 <p id="verification-question">Sebutkan detail isi, merk, goresan, atau ciri khusus pada barang ini.</p>
               </div>
             </div>
 
-            <!-- Ciri Rahasia (Wajib) -->
+            <!-- Ciri Rahasia / Lokasi Penemuan (Wajib) -->
             <div class="form-group">
-              <label class="form-label" for="ciri-rahasia">Ciri Rahasia Barang <span class="required" aria-hidden="true">*</span></label>
+              <label class="form-label" id="label-ciri-rahasia" for="ciri-rahasia">Ciri Rahasia Barang <span class="required" aria-hidden="true">*</span></label>
               <textarea id="ciri-rahasia" name="ciri_rahasia" class="form-control" rows="3" required placeholder="Contoh: Di bagian dalam ada stiker kucing, terdapat goresan kecil di pojok kanan..."></textarea>
-              <p class="form-hint">Jelaskan ciri rahasia yang hanya diketahui oleh pemilik asli barang.</p>
+              <p class="form-hint" id="hint-ciri-rahasia">Jelaskan ciri rahasia yang hanya diketahui oleh pemilik asli barang.</p>
             </div>
 
-            <!-- Upload Bukti Kepemilikan (Opsional) -->
+            <!-- Upload Bukti (Opsional) -->
             <div class="form-group">
-              <label class="form-label" for="bukti">Bukti Kepemilikan (Opsional)</label>
+              <label class="form-label" id="label-bukti" for="bukti">Bukti Kepemilikan (Opsional)</label>
               <input type="file" id="bukti" name="bukti" class="form-control" accept="image/*">
-              <p class="form-hint">Unggah foto struk pembelian, foto lama barang, atau dokumen lain yang membuktikan kepemilikan. Maksimal 5 MB.</p>
+              <p class="form-hint" id="hint-bukti">Unggah foto struk pembelian, foto lama barang, atau dokumen lain yang membuktikan kepemilikan. Maksimal 5 MB.</p>
             </div>
 
             <!-- Catatan Tambahan (Opsional) -->
@@ -114,7 +114,7 @@
             <div class="form-group form-group--checkbox">
               <label class="checkbox-label">
                 <input type="checkbox" name="persetujuan" id="persetujuan" required>
-                <span class="checkbox-text">Saya menyatakan barang ini benar milik saya dan informasi yang saya berikan adalah benar.</span>
+                <span class="checkbox-text" id="checkbox-text">Saya menyatakan barang ini benar milik saya dan informasi yang saya berikan adalah benar.</span>
               </label>
             </div>
 
@@ -128,7 +128,7 @@
 
         <!-- Kotak Info -->
         <aside class="info-box">
-          <p><strong>Info:</strong> Setelah mengajukan klaim, Anda akan langsung diarahkan ke ruang Chat dengan penemu/admin untuk proses serah terima.</p>
+          <p id="klaim-info-box"><strong>Info:</strong> Setelah mengajukan klaim, Anda akan langsung diarahkan ke ruang Chat dengan penemu/admin untuk proses serah terima.</p>
         </aside>
       </div>
     </section>

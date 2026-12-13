@@ -66,21 +66,38 @@ document.addEventListener('DOMContentLoaded', function () {
     return `<span class="conv-status-pill${cls}">${escapeHTML(s)}</span>`;
   }
 
-  function renderQuickReplies(isOwner) {
+  function renderQuickReplies(isOwner, isLostReport) {
     if (!els.quick) return;
-    const chips = isOwner
-      ? [
-          'Cirinya cocok, silakan ambil!',
-          'Saya titipkan di Pos Satpam Depan.',
-          'Bisa sebutkan ciri tambahan?',
-          'Terima kasih!'
-        ]
-      : [
-          'Ciri rahasia barangnya...',
-          'Kapan bisa bertemu?',
-          'Barangnya diambil di mana?',
-          'Terima kasih!'
-        ];
+    let chips;
+    if (isLostReport) {
+      chips = isOwner
+        ? [
+            'Ciri khusus barang saya...',
+            'Kapan & di mana saya bisa ambil?',
+            'Sudah saya terima, terima kasih!',
+            'Terima kasih banyak!'
+          ]
+        : [
+            'Saya titipkan di Pos Satpam Depan.',
+            'Saya bawa sendiri, bisa ketemu di kampus.',
+            'Boleh sebutkan ciri tambahannya?',
+            'Sama-sama!'
+          ];
+    } else {
+      chips = isOwner
+        ? [
+            'Cirinya cocok, silakan ambil!',
+            'Saya titipkan di Pos Satpam Depan.',
+            'Bisa sebutkan ciri tambahan?',
+            'Terima kasih!'
+          ]
+        : [
+            'Ciri rahasia barangnya...',
+            'Kapan bisa bertemu?',
+            'Barangnya diambil di mana?',
+            'Terima kasih!'
+          ];
+    }
 
     els.quick.innerHTML = chips.map(function (c) {
       return `<button type="button" class="chip">${escapeHTML(c)}</button>`;
@@ -200,10 +217,12 @@ document.addEventListener('DOMContentLoaded', function () {
       ? `../laporan/detail_barang/detail_barang.html?id=${encodeURIComponent(c.laporanId)}`
       : '../laporan/laporan_page/laporan.html';
 
+    const isLostReport = (c.laporanTipe === 'Hilang');
     let ownerButtons = '';
     if (c.isOwner || (user && user.accessRole === 'admin')) {
       if (c.status === 'Menunggu') {
-        ownerButtons += `<button type="button" class="btn-ctx btn-ctx--verify" data-conv-status="Terverifikasi">Setujui Klaim</button>`;
+        const verifyLabel = isLostReport ? 'Konfirmasi Barang Ketemu' : 'Setujui Klaim';
+        ownerButtons += `<button type="button" class="btn-ctx btn-ctx--verify" data-conv-status="Terverifikasi">${verifyLabel}</button>`;
       }
       if (c.status !== 'Selesai') {
         ownerButtons += `<button type="button" class="btn-ctx btn-ctx--done" data-conv-status="Selesai">Tandai Dikembalikan</button>`;
@@ -215,7 +234,7 @@ document.addEventListener('DOMContentLoaded', function () {
       `<div class="item-context-info"><strong>${escapeHTML(c.itemTitle)}</strong><span>${escapeHTML(c.itemCode)} · ${escapeHTML(c.status)}${c.itemLokasi ? ' · ' + escapeHTML(c.itemLokasi) : ''}</span></div>` +
       `<div class="item-context-actions">${ownerButtons}<a href="${detailHref}">Lihat barang</a></div>`;
 
-    renderQuickReplies(Boolean(c.isOwner));
+    renderQuickReplies(Boolean(c.isOwner), isLostReport);
   }
 
   function createMessageNode(m) {
