@@ -201,6 +201,11 @@ h1 {
     background-color: var(--kembali);
     color: white;
 }
+.badge.diklaim {
+    background-color: var(--status-klaim-bg, #fef7e6);
+    color: var(--status-klaim-text, #966909);
+    border: 1px solid var(--status-klaim-border, #fae4b5);
+}
 
 .card-title {
     font-size: 1.1rem;

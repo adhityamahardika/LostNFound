@@ -20,7 +20,7 @@
     <header class="site-nav-wrapper">
         <nav class="container site-nav" aria-label="Navigasi Utama">
             <a class="brand-group" href="../../../index.html">
-                <img src="../../../assets/nowrite.jpg" alt="LostnFound Logo" style="width:36px;height:36px;object-fit:contain;border-radius:6px;">
+                <img src="../../../assets/nowrite.jpg" alt="LostnFound Logo" class="brand-logo">
                 <span class="brand-title">LostnFound</span>
             </a>
             <ul class="nav-menu">
@@ -41,6 +41,10 @@
         <!-- Kotak Filter Utama -->
         <div class="filter-box">
             <div class="filter-group">
+                <label for="filter-q">Cari barang</label>
+                <input type="search" id="filter-q" placeholder="Nama atau ciri barang...">
+            </div>
+            <div class="filter-group">
                 <label for="filter-jenis">Jenis barang</label>
                 <select id="filter-jenis">
                     <option value="Semua">Semua jenis</option>
@@ -52,7 +56,7 @@
                 </select>
             </div>
             <div class="filter-group">
-                <label for="filter-lokasi">Lokasi ditemukan</label>
+                <label for="filter-lokasi">Lokasi</label>
                 <select id="filter-lokasi">
                     <option value="Semua">Semua lokasi</option>
                     <option value="Kantin Utama">Kantin Utama</option>
@@ -83,6 +87,7 @@
             <button type="button" class="status-btn active" data-status="Semua" aria-pressed="true">Semua</button>
             <button type="button" class="status-btn" data-status="Hilang" aria-pressed="false">Hilang</button>
             <button type="button" class="status-btn" data-status="Ditemukan" aria-pressed="false">Ditemukan</button>
+            <button type="button" class="status-btn" data-status="Diklaim" aria-pressed="false">Diklaim</button>
             <button type="button" class="status-btn" data-status="Dikembalikan" aria-pressed="false">Dikembalikan</button>
         </div>
 
@@ -101,7 +106,9 @@
         </div>
     </div>
 
-    <script src="laporan.js"></script>
+    <script src="../../../core/js/utils.js"></script>
+    <script src="../../../core/js/api.js"></script>
     <script src="../../../core/js/auth.js"></script>
+    <script src="laporan.js"></script>
 </body>
 </html>
