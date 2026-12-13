@@ -190,18 +190,22 @@ function handleLogin($pdo, $inputData) {
 function handleRegister($pdo, $inputData) {
     $name     = trim($inputData['nama'] ?? $inputData['name'] ?? '');
     $nim      = trim($inputData['nim'] ?? '');
-    $email    = trim($inputData['email'] ?? '');
+    $email    = strtolower(trim($inputData['email'] ?? ''));
     $password = (string)($inputData['password'] ?? '');
     $phone    = trim($inputData['phone'] ?? '');
-    $prodi    = trim($inputData['prodi'] ?? 'Teknologi Informasi');
-    $fakultas = trim($inputData['fakultas'] ?? 'Teknik');
 
     if ($name === '' || $nim === '' || $email === '' || $password === '') {
-        sendAuthError(400, 'Nama lengkap, NIM, email, dan kata sandi wajib diisi.');
+        sendAuthError(400, 'Nama lengkap, NIM/NIP, email kampus, dan kata sandi wajib diisi.');
     }
 
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        sendAuthError(400, 'Format email kampus tidak valid.');
+    if (!preg_match('/^\d{8,18}$/', $nim)) {
+        sendAuthError(400, 'NIM / NIP harus berupa 8–18 digit angka.');
+    }
+
+    $allowedDomains = ['student.kampus.ac.id', 'kampus.ac.id'];
+    $emailDomain = strtolower(substr((string)strrchr($email, '@'), 1));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !in_array($emailDomain, $allowedDomains, true)) {
+        sendAuthError(400, 'Gunakan email kampus yang valid (@student.kampus.ac.id atau @kampus.ac.id).');
     }
 
     if (strlen($password) < 8) {
@@ -224,10 +228,10 @@ function handleRegister($pdo, $inputData) {
         $hash     = password_hash($password, PASSWORD_DEFAULT);
 
         $stmt = $pdo->prepare("
-            INSERT INTO `users` (`nim`, `name`, `initials`, `email`, `password_hash`, `role`, `access_role`, `prodi`, `fakultas`, `phone`)
-            VALUES (?, ?, ?, ?, ?, 'Mahasiswa', 'user', ?, ?, ?)
+            INSERT INTO `users` (`nim`, `name`, `initials`, `email`, `password_hash`, `role`, `access_role`, `phone`)
+            VALUES (?, ?, ?, ?, ?, 'Mahasiswa', 'user', ?)
         ");
-        $stmt->execute([$nim, $name, $initials, $email, $hash, $prodi, $fakultas, $phone ?: null]);
+        $stmt->execute([$nim, $name, $initials, $email, $hash, $phone ?: null]);
 
         $newId = (int)$pdo->lastInsertId();
         $stmtGet = $pdo->prepare("SELECT * FROM `users` WHERE `id` = ?");

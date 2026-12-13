@@ -70,8 +70,6 @@ function formatUserPayload($row) {
         'email'      => $row['email'],
         'role'       => $row['role'] ?: 'Mahasiswa',
         'accessRole' => $row['access_role'] ?: 'user',
-        'prodi'      => $row['prodi'] ?: '-',
-        'fakultas'   => $row['fakultas'] ?: '-',
         'phone'      => $row['phone'] ?? ''
     ];
 }

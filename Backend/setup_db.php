@@ -47,6 +47,14 @@ try {
         $pdo->exec("ALTER TABLE `messages` ADD COLUMN `attachment` VARCHAR(255) DEFAULT NULL AFTER `message`");
     }
 
+    // Hapus kolom lama prodi & fakultas pada tabel users jika masih ada dari versi sebelumnya
+    foreach (['prodi', 'fakultas'] as $legacyCol) {
+        $legacyCheck = $pdo->query("SHOW COLUMNS FROM `users` LIKE '$legacyCol'");
+        if ($legacyCheck->fetch()) {
+            $pdo->exec("ALTER TABLE `users` DROP COLUMN `$legacyCol`");
+        }
+    }
+
     echo "[✓] Tabel 'users', 'laporan', 'conversations', 'messages', dan data awal berhasil dibuat/diperbarui.\n";
 
     // 5. Verifikasi isi tabel

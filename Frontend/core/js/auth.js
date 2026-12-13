@@ -174,16 +174,20 @@
     const h1El = document.querySelector('.user-meta-details h1');
     if (h1El) {
       h1El.innerHTML = '';
-      h1El.appendChild(document.createTextNode((user.name || 'Pengguna') + ' '));
-      const badge = document.createElement('span');
-      badge.className = 'badge badge-role';
-      badge.textContent = user.role || 'Mahasiswa';
-      h1El.appendChild(badge);
+      h1El.appendChild(document.createTextNode(user.name || 'Pengguna'));
+      const showRoleBadge = user.accessRole === 'admin' || user.accessRole === 'petugas';
+      if (showRoleBadge && user.role) {
+        h1El.appendChild(document.createTextNode(' '));
+        const badge = document.createElement('span');
+        badge.className = 'badge badge-role';
+        badge.textContent = user.role;
+        h1El.appendChild(badge);
+      }
     }
 
     const acadEl = document.querySelector('.user-academic-line');
     if (acadEl) {
-      acadEl.innerHTML = `NIM <strong>${esc(user.nim || '-')}</strong> · Program Studi ${esc(user.prodi || '-')} · Fakultas ${esc(user.fakultas || '-')}`;
+      acadEl.innerHTML = `NIM / NIP <strong>${esc(user.nim || '-')}</strong>`;
     }
 
     const pills = document.querySelectorAll('.user-contacts-line .contact-pill');
@@ -245,13 +249,23 @@
         e.preventDefault();
         const namaVal = (document.getElementById('reg-nama')?.value || '').trim();
         const nimVal = (document.getElementById('reg-nim')?.value || '').trim();
-        const emailVal = (document.getElementById('reg-email')?.value || '').trim();
+        const emailVal = (document.getElementById('reg-email')?.value || '').trim().toLowerCase();
         const passVal = document.getElementById('reg-pass')?.value || '';
         const phoneVal = (document.getElementById('reg-phone')?.value || '').trim();
         const submitBtn = daftarForm.querySelector('button[type="submit"]');
 
         if (!namaVal || !nimVal || !emailVal || !passVal) {
           showAuthFeedback(daftarForm, 'Semua kolom wajib diisi.', true);
+          return;
+        }
+
+        if (!/^\d{8,18}$/.test(nimVal)) {
+          showAuthFeedback(daftarForm, 'NIM / NIP harus berupa 8–18 digit angka.', true);
+          return;
+        }
+
+        if (!/^[^\s@]+@(student\.kampus\.ac\.id|kampus\.ac\.id)$/i.test(emailVal)) {
+          showAuthFeedback(daftarForm, 'Gunakan email kampus yang valid (@student.kampus.ac.id atau @kampus.ac.id).', true);
           return;
         }
 
