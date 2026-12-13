@@ -506,7 +506,12 @@ document.addEventListener('DOMContentLoaded', function () {
           ? 'Konfirmasi bahwa penemu di chat ini benar menemukan barang Anda?'
           : 'Setujui kecocokan ciri rahasia dan verifikasi klaim ini?');
 
-    if (!confirm(confirmMsg)) return;
+    const ok = await window.LostnFoundUtils.confirmAction({
+      title: newStatus === 'Selesai' ? 'Tandai Dikembalikan' : (isLostReport ? 'Konfirmasi Penemuan' : 'Setujui Klaim'),
+      message: confirmMsg,
+      confirmText: newStatus === 'Selesai' ? 'Ya, Dikembalikan' : 'Ya, Konfirmasi'
+    });
+    if (!ok) return;
 
     btn.disabled = true;
     try {

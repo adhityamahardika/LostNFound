@@ -35,9 +35,8 @@
 
 .search-fields {
   display: grid;
-  gap: .8rem;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  margin-bottom: .8rem;
+  gap: .85rem;
+  grid-template-columns: 1fr;
 }
 
 .search-field {
@@ -52,13 +51,26 @@
   color: var(--ink);
 }
 
-.search-field select {
+.search-field select,
+.search-field input {
   padding: .65rem .75rem;
   border-radius: 10px;
   border: 1.5px solid var(--line);
   background: var(--bg);
   color: var(--ink);
   font: inherit;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.search-field select:focus,
+.search-field input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.search-submit-btn {
+  min-height: 44px;
 }
 
 /* CTA Actions */
@@ -237,6 +249,11 @@
   
   .search-fields {
     grid-template-columns: 1fr 1fr auto;
+    align-items: end;
+  }
+
+  .search-field--query {
+    grid-column: 1 / -1;
   }
 }
 

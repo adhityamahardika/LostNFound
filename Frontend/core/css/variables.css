@@ -2,31 +2,32 @@
    LostnFound - Core Design Tokens (Single Source of Truth)
    ========================================================================== */
 :root {
-  /* === Base & Catalog Palette === */
-  --bg: #f2f6f7;
+  /* === Unified Brand & Catalog Palette === */
+  --bg: #f4f7f8;
   --surface: #ffffff;
-  --ink: #2C3E50;
-  --muted: #6B7280;
-  --primary: #2C7A7B;
+  --ink: #1e3446;
+  --muted: #5c6b7a;
+  --primary: #257379;
+  --primary-hover: #1c5a5f;
   --on-primary: #ffffff;
   --accent: #ffc93c;
-  --line: #d5e0e4;
-  --hero-bg: #C8E6E6;
+  --line: #d2e2e5;
+  --hero-bg: #d9efef;
 
   /* Status colors (Catalog & Detail) */
-  --hilang: #E74C3C;
-  --ditemukan: #2C3E50;
-  --kembali: #4b5b73;
+  --hilang: #d9483b;
+  --ditemukan: #1e3446;
+  --kembali: #257379;
 
   /* === Brand & App Palette (Auth / Profile / Chat / Admin / Navbar) === */
-  --brand-navy: #202050;
-  --brand-navy-dark: #1a1a40;
-  --brand-teal: #286890;
-  --brand-teal-hover: #1e5070;
-  --brand-teal-subtle: rgba(40, 104, 144, 0.10);
+  --brand-navy: #1e3446;
+  --brand-navy-dark: #152533;
+  --brand-teal: #257379;
+  --brand-teal-hover: #1c5a5f;
+  --brand-teal-subtle: rgba(37, 115, 121, 0.10);
   --brand-mint: #b8e0e0;
   --brand-mint-subtle: rgba(184, 224, 224, 0.35);
-  --brand-hero-bg: #e0f0f0;
+  --brand-hero-bg: #d9efef;
   --brand-ice-light: #f4fafa;
   --brand-white: #ffffff;
 
@@ -36,13 +37,13 @@
   --brand-aqua: var(--brand-mint);
 
   /* Neutrals & Surfaces */
-  --bg-app: #f8f8f8;
+  --bg-app: #f4f7f8;
   --bg-surface: #ffffff;
-  --bg-surface-alt: #e0f0f0;
-  --border-subtle: #d0e4e8;
+  --bg-surface-alt: #d9efef;
+  --border-subtle: #d2e2e5;
   --border-strong: #a8c8d0;
-  --text-main: #202050;
-  --text-muted: #596780;
+  --text-main: #1e3446;
+  --text-muted: #5c6b7a;
   --text-on-dark: #ffffff;
 
   /* Status Tokens */

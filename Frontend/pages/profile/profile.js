@@ -300,41 +300,61 @@
 
         const action = btn.dataset.action;
         const id = btn.dataset.id;
+        const { confirmAction, showToast } = window.LostnFoundUtils;
 
         if (action === 'mark-found') {
-          if (!confirm('Konfirmasi bahwa barang hilang ini telah ditemukan?')) return;
+          const ok = await confirmAction({
+            title: 'Konfirmasi Penemuan',
+            message: 'Konfirmasi bahwa barang hilang ini telah ditemukan?',
+            confirmText: 'Ya, Sudah Ketemu'
+          });
+          if (!ok) return;
           btn.disabled = true;
           btn.textContent = 'Memproses...';
           try {
             await window.LostnFoundAPI.status.update(id, 'Ditemukan');
+            showToast('Barang dikonfirmasi telah ditemukan.', 'success');
             initProfile();
           } catch (err) {
-            alert(err.message || 'Gagal memperbarui status.');
+            showToast(err.message || 'Gagal memperbarui status.', 'error');
             btn.disabled = false;
             btn.textContent = 'Konfirmasi Ketemu';
           }
         } else if (action === 'mark-returned') {
-          if (!confirm('Tandai barang ini sudah berhasil dikembalikan ke pemiliknya?')) return;
+          const ok = await confirmAction({
+            title: 'Tandai Dikembalikan',
+            message: 'Tandai barang ini sudah berhasil dikembalikan ke pemiliknya?',
+            confirmText: 'Ya, Dikembalikan'
+          });
+          if (!ok) return;
           btn.disabled = true;
           btn.textContent = 'Memproses...';
           try {
             await window.LostnFoundAPI.status.update(id, 'Dikembalikan');
+            showToast('Barang berhasil ditandai dikembalikan.', 'success');
             initProfile();
           } catch (err) {
-            alert(err.message || 'Gagal memperbarui status.');
+            showToast(err.message || 'Gagal memperbarui status.', 'error');
             btn.disabled = false;
             btn.textContent = 'Tandai Dikembalikan';
           }
         } else if (action === 'delete-report') {
           const name = btn.dataset.name || 'laporan ini';
-          if (!confirm(`Hapus laporan "${name}" secara permanen?`)) return;
+          const ok = await confirmAction({
+            title: 'Hapus Laporan',
+            message: `Hapus laporan "${name}" secara permanen?`,
+            confirmText: 'Ya, Hapus',
+            danger: true
+          });
+          if (!ok) return;
           btn.disabled = true;
           btn.textContent = 'Menghapus...';
           try {
             await window.LostnFoundAPI.laporan.remove(id);
+            showToast('Laporan berhasil dihapus.', 'success');
             initProfile();
           } catch (err) {
-            alert(err.message || 'Gagal menghapus laporan.');
+            showToast(err.message || 'Gagal menghapus laporan.', 'error');
             btn.disabled = false;
             btn.textContent = 'Hapus';
           }

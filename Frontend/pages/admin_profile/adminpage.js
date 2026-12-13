@@ -178,23 +178,36 @@
       if (!id) return;
 
       if (action === 'complete') {
-        if (!confirm('Tandai laporan ini sebagai Dikembalikan?')) return;
+        const ok = await window.LostnFoundUtils.confirmAction({
+          title: 'Tandai Dikembalikan',
+          message: 'Tandai laporan ini sebagai Dikembalikan?',
+          confirmText: 'Ya, Selesai'
+        });
+        if (!ok) return;
         btn.disabled = true;
         try {
           await api().status.update(id, 'Dikembalikan');
+          window.LostnFoundUtils.showToast('Status laporan diperbarui menjadi Dikembalikan.', 'success');
           await loadAdminLaporan();
         } catch (err) {
-          alert(err.message || 'Gagal memperbarui status laporan.');
+          window.LostnFoundUtils.showToast(err.message || 'Gagal memperbarui status laporan.', 'error');
           btn.disabled = false;
         }
       } else if (action === 'delete') {
-        if (!confirm('Hapus laporan ini secara permanen?')) return;
+        const ok = await window.LostnFoundUtils.confirmAction({
+          title: 'Hapus Laporan',
+          message: 'Hapus laporan ini secara permanen?',
+          confirmText: 'Ya, Hapus',
+          danger: true
+        });
+        if (!ok) return;
         btn.disabled = true;
         try {
           await api().laporan.remove(id);
+          window.LostnFoundUtils.showToast('Laporan berhasil dihapus.', 'success');
           await loadAdminLaporan();
         } catch (err) {
-          alert(err.message || 'Gagal menghapus laporan.');
+          window.LostnFoundUtils.showToast(err.message || 'Gagal menghapus laporan.', 'error');
           btn.disabled = false;
         }
       }

@@ -1,18 +1,19 @@
 /* Palet Warna Lost n Found */
 :root {
-    --bg-color: #f4f7f6;
-    --primary: #4db6ac; /* Warna teal/biru muda */
-    --primary-dark: #3a8a82;
-    --tab-hilang: #ffe5d9; /* Peach */
-    --tab-hilang-text: #d9534f;
-    --tab-nemu: #2b2d42; /* Navy */
-    --text-dark: #333;
-    --border: #ccc;
+    --bg-color: #f4f7f8;
+    --primary: #257379;
+    --primary-dark: #1c5a5f;
+    --tab-hilang: #fdeeed;
+    --tab-hilang-text: #c0392b;
+    --tab-nemu: #1e3446;
+    --text-dark: #1e3446;
+    --border: #d2e2e5;
 }
 
 body {
-    font-family: Arial, sans-serif;
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
     background-color: var(--bg-color);
+    color: var(--text-dark);
     margin: 0;
     padding: 0;
 }
@@ -151,8 +152,8 @@ h1 { text-align: center; color: var(--text-dark); margin-top: 0; }
 .navbar a { color: #1f5f59; }
 .tab-btn { color: #4d4d4d; font: inherit; font-weight: bold; }
 .tab-btn.active#tab-hilang { background-color: var(--tab-hilang); color: #8f2a26; }
-.btn-submit { background-color: #2f7d74; }
-.btn-submit:hover { background-color: #25645d; }
+.btn-submit { background-color: #257379; }
+.btn-submit:hover { background-color: #1c5a5f; }
 .btn-submit:disabled { opacity: .6; cursor: not-allowed; }
 input::placeholder, textarea::placeholder { color: #6b6b6b; }
 /* input file disembunyikan secara visual tapi tetap bisa difokus keyboard */
@@ -233,7 +234,7 @@ small { display: block; margin-top: 4px; color: #595959; }
     gap: 10px;
     max-width: calc(100vw - 32px);
     padding: 14px 22px;
-    background: #2f7d74;
+    background: #257379;
     color: #fff;
     font-weight: bold;
     font-size: 15px;
@@ -255,7 +256,34 @@ small { display: block; margin-top: 4px; color: #595959; }
     height: 22px;
     border-radius: 50%;
     background: #fff;
-    color: #2f7d74;
+    color: #257379;
     font-size: 14px;
     flex-shrink: 0;
 }
+
+.lnf-dialog {
+    width: min(400px, calc(100vw - 2rem));
+    padding: 1.4rem;
+    border: 0;
+    border-radius: 14px;
+    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.24);
+    color: #1e3446;
+    font-family: inherit;
+    margin: auto;
+}
+.lnf-dialog::backdrop { background: rgba(15, 23, 42, 0.5); }
+.lnf-dialog h3 { margin: 0 0 0.45rem; font-size: 1.08rem; }
+.lnf-dialog p { margin: 0 0 1.15rem; font-size: 0.9rem; color: #5c6b7a; line-height: 1.5; white-space: pre-line; }
+.lnf-dialog-actions { display: flex; justify-content: flex-end; gap: 0.55rem; }
+.lnf-dialog-btn {
+    padding: 0.5rem 1.05rem;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.86rem;
+    cursor: pointer;
+    border: 1px solid #d2e2e5;
+    background: #fff;
+    color: #1e3446;
+}
+.lnf-dialog-btn--primary { background: #257379; border-color: #257379; color: #fff; }
+.lnf-dialog-btn--danger { background: #dc2626; border-color: #dc2626; color: #fff; }

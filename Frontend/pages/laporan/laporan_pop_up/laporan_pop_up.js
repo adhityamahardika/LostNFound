@@ -225,9 +225,18 @@
         await window.LostnFoundAPI.laporan.create(formData);
         resetForm();
         showToast('Laporan berhasil dikirim dan tersimpan di database!');
+        if (window.self !== window.top) {
+          setTimeout(function () {
+            window.parent.postMessage({ type: 'lostnfound:laporan-created' }, '*');
+          }, 1100);
+        }
       } catch (err) {
         if (err.status === 401) {
-          alert(err.message || 'Sesi login berakhir, silakan masuk kembali.');
+          await window.LostnFoundUtils.showNotice({
+            title: 'Sesi Berakhir',
+            message: err.message || 'Sesi login berakhir, silakan masuk kembali.',
+            confirmText: 'Masuk'
+          });
           redirectToLogin();
           return;
         }
@@ -278,12 +287,20 @@
     try {
       const authData = await window.LostnFoundAPI.auth.me();
       if (!authData.authenticated || !authData.user) {
-        alert('Silakan masuk (login) terlebih dahulu sebelum membuat laporan.');
+        await window.LostnFoundUtils.showNotice({
+          title: 'Perlu Masuk Akun',
+          message: 'Silakan masuk terlebih dahulu sebelum membuat laporan.',
+          confirmText: 'Masuk Sekarang'
+        });
         redirectToLogin();
       }
     } catch (_) {
       if (!window.LostnFoundAuth || !window.LostnFoundAuth.getUser()) {
-        alert('Silakan masuk (login) terlebih dahulu sebelum membuat laporan.');
+        await window.LostnFoundUtils.showNotice({
+          title: 'Perlu Masuk Akun',
+          message: 'Silakan masuk terlebih dahulu sebelum membuat laporan.',
+          confirmText: 'Masuk Sekarang'
+        });
         redirectToLogin();
       }
     }

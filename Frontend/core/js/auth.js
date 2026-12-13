@@ -141,7 +141,7 @@
           ${chatButtonHTML}
           <a class="nav-user-badge" href="${homeFor(user, paths)}" title="Buka ${label}">
             <span class="nav-user-avatar">${esc(user.initials || 'US')}</span>
-            <span>${label}</span>
+            <span class="nav-user-label">${label}</span>
           </a>
           <button type="button" class="btn-nav-action btn-nav-outline" id="btn-nav-logout" title="Keluar Akun">
             Keluar
@@ -735,18 +735,35 @@
       window.dispatchEvent(new CustomEvent('lostnfound:modal-closed'));
     }
 
-    document.addEventListener('click', function (e) {
+    document.addEventListener('click', async function (e) {
       const link = e.target.closest('a[href*="laporan_pop_up.html"]');
       if (!link) return;
       e.preventDefault();
 
       if (!getUser()) {
-        alert('Silakan masuk (login) terlebih dahulu sebelum membuat laporan.');
-        window.location.href = paths.login;
+        const u = utils();
+        const goLogin = u && typeof u.confirmAction === 'function'
+          ? await u.confirmAction({
+              title: 'Perlu Masuk Akun',
+              message: 'Silakan masuk terlebih dahulu sebelum membuat laporan.',
+              confirmText: 'Masuk Sekarang',
+              cancelText: 'Batal'
+            })
+          : true;
+        if (goLogin) window.location.href = paths.login;
         return;
       }
 
       openLaporModal(link.getAttribute('href'));
+    });
+
+    window.addEventListener('message', function (e) {
+      if (e.source === iframe.contentWindow && e.data && e.data.type === 'lostnfound:laporan-created') {
+        closeLaporModal();
+        if (utils() && typeof utils().showToast === 'function') {
+          utils().showToast('Laporan baru berhasil disimpan!', 'success');
+        }
+      }
     });
 
     closeBtn.addEventListener('click', closeLaporModal);
@@ -758,6 +775,62 @@
         closeLaporModal();
       }
     });
+  }
+
+  function setupMobileNavbar() {
+    const wrapper = document.querySelector('.site-nav-wrapper, .site-header');
+    const nav = document.querySelector('.site-nav, .nav');
+    const menu = nav ? nav.querySelector('.nav-menu') : null;
+    if (!wrapper || !nav || !menu || nav.querySelector('.nav-toggle-btn')) return;
+
+    const menuId = menu.id || 'site-nav-menu';
+    menu.id = menuId;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'nav-toggle-btn';
+    btn.setAttribute('aria-label', 'Buka menu navigasi');
+    btn.setAttribute('aria-controls', menuId);
+    btn.setAttribute('aria-expanded', 'false');
+
+    const iconOpen = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>';
+    const iconClose = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+    btn.innerHTML = iconOpen;
+
+    function setOpen(open) {
+      wrapper.classList.toggle('is-mobile-open', open);
+      btn.setAttribute('aria-expanded', String(open));
+      btn.setAttribute('aria-label', open ? 'Tutup menu navigasi' : 'Buka menu navigasi');
+      btn.innerHTML = open ? iconClose : iconOpen;
+    }
+
+    btn.addEventListener('click', function () {
+      setOpen(!wrapper.classList.contains('is-mobile-open'));
+    });
+
+    menu.addEventListener('click', function (e) {
+      if (e.target.closest('a')) setOpen(false);
+    });
+
+    document.addEventListener('click', function (e) {
+      if (wrapper.classList.contains('is-mobile-open') && !wrapper.contains(e.target)) {
+        setOpen(false);
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && wrapper.classList.contains('is-mobile-open')) {
+        setOpen(false);
+      }
+    });
+
+    window.addEventListener('resize', function () {
+      if (window.innerWidth > 768 && wrapper.classList.contains('is-mobile-open')) {
+        setOpen(false);
+      }
+    });
+
+    nav.appendChild(btn);
   }
 
   global.LostnFoundAuth = {
@@ -779,6 +852,7 @@
       }
       populateProfileHeader(user);
     }
+    setupMobileNavbar();
     updateNavbar();
     setupLoginPage();
     setupLaporPopupModal();

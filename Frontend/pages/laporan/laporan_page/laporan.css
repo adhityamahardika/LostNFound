@@ -181,10 +181,11 @@ h1 {
 
 .badge {
     display: inline-block;
+    align-self: flex-start;
     padding: 0.15rem 0.7rem;
     font-size: 0.8rem;
     border-radius: 6px;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.25rem;
     font-weight: 700;
 }
 
@@ -217,7 +218,7 @@ h1 {
 .card-info {
     font-size: 0.88rem;
     color: var(--muted);
-    margin: 0;
+    margin: 0 0 0.75rem;
 }
 
 /* Tombol Lihat Detail */
@@ -226,7 +227,8 @@ h1 {
     width: 100%;
     text-align: center;
     padding: 0.625rem;
-    margin-top: 0.75rem;
+    margin-top: auto;
+    padding-top: 0.625rem;
     background: transparent;
     color: var(--primary);
     border: 2px solid var(--primary);

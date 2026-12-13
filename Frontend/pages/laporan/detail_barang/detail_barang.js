@@ -5,14 +5,21 @@
   'use strict';
 
   let item = null;
+  let currentPhotos = [];
+  let activePhotoIdx = 0;
 
   function showSkeleton() {
+    currentPhotos = [];
+    activePhotoIdx = 0;
     const mainImage = document.getElementById('main-image');
     if (mainImage) {
       mainImage.className = 'main-image skeleton';
       mainImage.innerHTML = '';
       mainImage.style.padding = '';
       mainImage.style.overflow = '';
+      mainImage.removeAttribute('tabindex');
+      mainImage.setAttribute('role', 'img');
+      mainImage.setAttribute('aria-label', 'Memuat foto utama barang...');
     }
 
     const thumbList = document.querySelector('.thumbnail-list');
@@ -133,10 +140,16 @@
   }
 
   async function handleOwnerStatusChange(itemId, newStatus, btn) {
-    const confirmText = newStatus === 'Dikembalikan'
-      ? 'Tandai barang ini sudah dikembalikan ke pemiliknya?'
-      : 'Konfirmasi bahwa barang hilang ini telah ditemukan?';
-    if (!confirm(confirmText)) return;
+    const { confirmAction, showToast } = window.LostnFoundUtils;
+    const isRet = newStatus === 'Dikembalikan';
+    const confirmed = await confirmAction({
+      title: isRet ? 'Tandai Dikembalikan' : 'Konfirmasi Penemuan',
+      message: isRet
+        ? 'Tandai barang ini sudah dikembalikan kepada pemiliknya?'
+        : 'Konfirmasi bahwa barang hilang ini telah ditemukan?',
+      confirmText: isRet ? 'Ya, Dikembalikan' : 'Ya, Sudah Ketemu'
+    });
+    if (!confirmed) return;
 
     const originalText = btn.textContent;
     btn.disabled = true;
@@ -144,9 +157,10 @@
 
     try {
       await window.LostnFoundAPI.status.update(itemId, newStatus);
+      showToast(isRet ? 'Barang ditandai dikembalikan.' : 'Barang dikonfirmasi ditemukan.', 'success');
       await loadItemDetailAsync();
     } catch (err) {
-      alert(err.message || 'Gagal memperbarui status barang.');
+      showToast(err.message || 'Gagal memperbarui status barang.', 'error');
       btn.disabled = false;
       btn.textContent = originalText;
     }
@@ -368,9 +382,16 @@
     }
 
     const photos = (Array.isArray(item.fotos) && item.fotos.length) ? item.fotos : [item.img];
+    currentPhotos = photos;
+    activePhotoIdx = 0;
+
     const mainImage = document.getElementById('main-image');
     if (mainImage) {
       mainImage.classList.remove('skeleton');
+      mainImage.classList.add('is-zoomable');
+      mainImage.tabIndex = 0;
+      mainImage.setAttribute('role', 'button');
+      mainImage.setAttribute('aria-label', 'Klik untuk memperbesar foto ' + (item.nama || 'barang'));
       renderImageElement(mainImage, photos[0], item.nama);
     }
 
@@ -382,7 +403,7 @@
       } else {
         thumbList.hidden = false;
         thumbList.innerHTML = photos.map(function (src, idx) {
-          return `<button type="button" class="thumbnail${idx === 0 ? ' active' : ''}" data-img="${escapeHTML(src)}" aria-pressed="${idx === 0 ? 'true' : 'false'}" aria-label="Lihat foto ${idx + 1}"><img src="${escapeHTML(src)}" alt="${escapeHTML(item.nama)} - Foto ${idx + 1}" style="width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit;"></button>`;
+          return `<button type="button" class="thumbnail${idx === 0 ? ' active' : ''}" data-idx="${idx}" data-img="${escapeHTML(src)}" aria-pressed="${idx === 0 ? 'true' : 'false'}" aria-label="Lihat foto ${idx + 1}"><img src="${escapeHTML(src)}" alt="${escapeHTML(item.nama)} - Foto ${idx + 1}" style="width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit;"></button>`;
         }).join('');
       }
     }
@@ -443,12 +464,13 @@
     }
   }
 
-  // Galeri thumbnail click
+  // Galeri thumbnail click & Lightbox zoom
   const thumbnailContainer = document.querySelector('.thumbnail-list');
   if (thumbnailContainer) {
     thumbnailContainer.addEventListener('click', function (e) {
       const thumb = e.target.closest('.thumbnail');
       if (!thumb || thumb.classList.contains('skeleton') || !thumb.dataset.img) return;
+      activePhotoIdx = Number(thumb.dataset.idx) || 0;
       renderImageElement(document.getElementById('main-image'), thumb.dataset.img, 'Foto utama barang');
       document.querySelectorAll('.thumbnail').forEach(function (t) {
         const active = t === thumb;
@@ -458,19 +480,109 @@
     });
   }
 
+  (function setupPhotoLightbox() {
+    let dialog = null;
+    let imgEl = null;
+    let prevBtn = null;
+    let nextBtn = null;
+    let captionEl = null;
+    let lightboxIdx = 0;
+
+    function buildLightbox() {
+      dialog = document.createElement('dialog');
+      dialog.className = 'lnf-lightbox';
+      dialog.setAttribute('aria-label', 'Pratinjau foto ukuran penuh');
+      dialog.innerHTML = `
+        <div class="lnf-lightbox-stage">
+          <button type="button" class="lnf-lightbox-close" aria-label="Tutup foto">&times;</button>
+          <button type="button" class="lnf-lightbox-nav lnf-lightbox-nav--prev" aria-label="Foto sebelumnya">&#8249;</button>
+          <img src="" alt="Foto barang ukuran penuh">
+          <button type="button" class="lnf-lightbox-nav lnf-lightbox-nav--next" aria-label="Foto berikutnya">&#8250;</button>
+          <span class="lnf-lightbox-caption"></span>
+        </div>
+      `;
+      imgEl = dialog.querySelector('img');
+      prevBtn = dialog.querySelector('.lnf-lightbox-nav--prev');
+      nextBtn = dialog.querySelector('.lnf-lightbox-nav--next');
+      captionEl = dialog.querySelector('.lnf-lightbox-caption');
+
+      dialog.querySelector('.lnf-lightbox-close').addEventListener('click', function () { dialog.close(); });
+      prevBtn.addEventListener('click', function () { step(-1); });
+      nextBtn.addEventListener('click', function () { step(1); });
+      dialog.addEventListener('click', function (e) {
+        if (e.target === dialog) dialog.close();
+      });
+      dialog.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft') step(-1);
+        else if (e.key === 'ArrowRight') step(1);
+      });
+      document.body.appendChild(dialog);
+    }
+
+    function renderSlide() {
+      if (!currentPhotos.length || !imgEl) return;
+      const total = currentPhotos.length;
+      lightboxIdx = ((lightboxIdx % total) + total) % total;
+      imgEl.src = currentPhotos[lightboxIdx];
+      imgEl.alt = (item && item.nama ? item.nama : 'Barang') + ' - Foto ' + (lightboxIdx + 1);
+      if (prevBtn) prevBtn.hidden = total <= 1;
+      if (nextBtn) nextBtn.hidden = total <= 1;
+      if (captionEl) {
+        captionEl.textContent = total > 1
+          ? `Foto ${lightboxIdx + 1} dari ${total}`
+          : (item && item.nama ? item.nama : 'Foto barang');
+      }
+    }
+
+    function step(delta) {
+      if (currentPhotos.length <= 1) return;
+      lightboxIdx += delta;
+      renderSlide();
+    }
+
+    function openAt(idx) {
+      if (!currentPhotos.length) return;
+      if (!dialog) buildLightbox();
+      lightboxIdx = idx || 0;
+      renderSlide();
+      dialog.showModal();
+    }
+
+    const mainImage = document.getElementById('main-image');
+    if (mainImage) {
+      mainImage.addEventListener('click', function () {
+        if (!mainImage.classList.contains('is-zoomable') || !currentPhotos.length) return;
+        openAt(activePhotoIdx);
+      });
+      mainImage.addEventListener('keydown', function (e) {
+        if ((e.key === 'Enter' || e.key === ' ') && mainImage.classList.contains('is-zoomable') && currentPhotos.length) {
+          e.preventDefault();
+          openAt(activePhotoIdx);
+        }
+      });
+    }
+  })();
+
   // Tombol Klaim / Laporkan Temuan
   const klaimBtn = document.getElementById('btn-klaim');
   if (klaimBtn) {
     klaimBtn.disabled = true;
     klaimBtn.textContent = 'Memuat...';
-    klaimBtn.addEventListener('click', function () {
+    klaimBtn.addEventListener('click', async function () {
       if (item && isItemOwner(item)) return;
       if (!isLoggedIn()) {
         const msg = (item && item.tipe === 'Hilang')
-          ? 'Masuk dulu untuk melaporkan penemuan barang ini.'
-          : 'Masuk dulu untuk mengajukan klaim.';
-        alert(msg);
-        window.location.href = '../../login/login.html';
+          ? 'Silakan masuk terlebih dahulu untuk melaporkan penemuan barang ini.'
+          : 'Silakan masuk terlebih dahulu untuk mengajukan klaim barang ini.';
+        const goLogin = await window.LostnFoundUtils.confirmAction({
+          title: 'Perlu Masuk Akun',
+          message: msg,
+          confirmText: 'Masuk Sekarang',
+          cancelText: 'Nanti'
+        });
+        if (goLogin) {
+          window.location.href = '../../login/login.html';
+        }
         return;
       }
       const params = new URLSearchParams(window.location.search);
@@ -493,25 +605,38 @@
   if (hapusBtn) {
     hapusBtn.addEventListener('click', async function () {
       if (!item || !item.id) return;
+      const { confirmAction, showNotice, showToast } = window.LostnFoundUtils;
       if (!isLoggedIn()) {
-        alert('Anda harus login terlebih dahulu.');
+        await showNotice({
+          title: 'Perlu Masuk Akun',
+          message: 'Anda harus masuk terlebih dahulu.',
+          confirmText: 'Masuk'
+        });
         window.location.href = '../../login/login.html';
         return;
       }
 
-      if (!confirm(`Apakah Anda yakin ingin menghapus laporan "${item.nama}"?\nData akan dihapus permanen dari database.`)) {
-        return;
-      }
+      const confirmed = await confirmAction({
+        title: 'Hapus Laporan',
+        message: `Apakah Anda yakin ingin menghapus laporan "${item.nama}"?\nData akan dihapus permanen dari database.`,
+        confirmText: 'Ya, Hapus',
+        danger: true
+      });
+      if (!confirmed) return;
 
       hapusBtn.disabled = true;
       hapusBtn.textContent = 'Menghapus...';
 
       try {
         await window.LostnFoundAPI.laporan.remove(item.id);
-        alert('Laporan berhasil dihapus.');
+        await showNotice({
+          title: 'Laporan Dihapus',
+          message: 'Laporan berhasil dihapus dari daftar barang.',
+          confirmText: 'Kembali ke Daftar'
+        });
         window.location.href = '../laporan_page/laporan.html';
       } catch (err) {
-        alert(err.message || 'Gagal menghapus laporan.');
+        showToast(err.message || 'Gagal menghapus laporan.', 'error');
         hapusBtn.disabled = false;
         hapusBtn.textContent = 'Hapus Laporan';
       }

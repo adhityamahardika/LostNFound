@@ -78,7 +78,11 @@
     try {
       const authData = await api.auth.me();
       if (!authData.authenticated || !authData.user) {
-        alert('Silakan masuk (login) terlebih dahulu.');
+        await window.LostnFoundUtils.showNotice({
+          title: 'Perlu Masuk Akun',
+          message: 'Silakan masuk terlebih dahulu.',
+          confirmText: 'Masuk Sekarang'
+        });
         window.location.href = '../login/login.html';
         return;
       }
@@ -86,7 +90,11 @@
     } catch (_) {
       currentUser = window.LostnFoundAuth ? window.LostnFoundAuth.getUser() : null;
       if (!currentUser) {
-        alert('Silakan masuk (login) terlebih dahulu.');
+        await window.LostnFoundUtils.showNotice({
+          title: 'Perlu Masuk Akun',
+          message: 'Silakan masuk terlebih dahulu.',
+          confirmText: 'Masuk Sekarang'
+        });
         window.location.href = '../login/login.html';
         return;
       }
@@ -216,7 +224,11 @@
         window.location.href = `../chat/chat.html?conv=${encodeURIComponent(result.conversation_id)}`;
       } catch (err) {
         if (err.status === 401) {
-          alert(err.message || 'Silakan masuk kembali.');
+          await window.LostnFoundUtils.showNotice({
+            title: 'Sesi Berakhir',
+            message: err.message || 'Silakan masuk kembali.',
+            confirmText: 'Masuk'
+          });
           window.location.href = '../login/login.html';
           return;
         }
