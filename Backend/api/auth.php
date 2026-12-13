@@ -41,6 +41,34 @@ $action = strtolower(trim($_GET['action'] ?? $inputData['action'] ?? ''));
 // ==============================================================================
 if ($method === 'GET') {
     $sessionUser = getSessionUser();
+
+    if ($action === 'users') {
+        if (!$sessionUser) {
+            sendAuthError(401, 'Silakan login terlebih dahulu.');
+        }
+        if (strtolower((string)($sessionUser['accessRole'] ?? '')) !== 'admin') {
+            sendAuthError(403, 'Akses ditolak: hanya admin yang dapat melihat daftar pengguna.');
+        }
+        try {
+            $stmtUsers = $pdo->query("
+                SELECT `id`, `name`, `initials`, `email`, `role`, `access_role`, `phone`, `email_verified_at`, `created_at`
+                FROM `users`
+                ORDER BY `id` DESC
+            ");
+            $rows = $stmtUsers->fetchAll();
+            $users = array_map(function ($row) {
+                return formatUserPayload($row);
+            }, $rows);
+            echo json_encode([
+                'success' => true,
+                'data'    => $users
+            ]);
+        } catch (PDOException $e) {
+            sendAuthError(500, 'Gagal memuat daftar pengguna: ' . $e->getMessage());
+        }
+        exit;
+    }
+
     if (!$sessionUser) {
         echo json_encode([
             'success'       => true,

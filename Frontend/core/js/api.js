@@ -124,6 +124,9 @@
           method: 'POST',
           params: { action: 'logout' }
         });
+      },
+      users: function () {
+        return request('auth.php', { params: { action: 'users' } });
       }
     },
 
