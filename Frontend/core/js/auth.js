@@ -208,7 +208,20 @@
     const paths = getPaths();
     if (!paths.isLogin) return;
 
-    const masukForm = document.querySelector('#content-masuk form');
+    const loginPanel = document.getElementById('login-panel');
+    const forgotPanel = document.getElementById('forgot-panel');
+    const forgotTrigger = document.getElementById('btn-forgot-password');
+    const forgotEmailForm = document.getElementById('forgot-email-form');
+    const forgotResetForm = document.getElementById('forgot-reset-form');
+    const forgotTargetEl = document.getElementById('forgot-target-email');
+    const forgotOtpInput = document.getElementById('forgot-otp');
+    const resendForgotBtn = document.getElementById('btn-resend-forgot-otp');
+    const backToLoginBtns = [
+      document.getElementById('btn-back-to-login-1'),
+      document.getElementById('btn-back-to-login-2')
+    ];
+
+    const masukForm = document.getElementById('login-form') || document.querySelector('#content-masuk form');
     const daftarForm = document.getElementById('register-form') || document.querySelector('#content-daftar form');
     const otpForm = document.getElementById('otp-verify-form');
     const otpTargetEl = document.getElementById('otp-target-email');
@@ -216,36 +229,208 @@
     const resendBtn = document.getElementById('btn-resend-otp');
     const changeEmailBtn = document.getElementById('btn-change-reg-email');
 
-    let pendingEmail = '';
-    let resendTimerId = null;
-
-    function startResendCooldown(seconds) {
-      if (!resendBtn) return;
-      if (resendTimerId) {
-        clearInterval(resendTimerId);
-        resendTimerId = null;
-      }
-      let remaining = Math.max(0, Number(seconds) || 0);
-      function renderState() {
-        if (remaining <= 0) {
-          resendBtn.disabled = false;
-          resendBtn.textContent = 'Kirim Ulang OTP';
-          if (resendTimerId) {
-            clearInterval(resendTimerId);
-            resendTimerId = null;
+    function createCooldownController(btn, defaultLabel) {
+      let timerId = null;
+      return {
+        start: function (seconds) {
+          if (!btn) return;
+          if (timerId) {
+            clearInterval(timerId);
+            timerId = null;
           }
-        } else {
-          resendBtn.disabled = true;
-          resendBtn.textContent = `Kirim Ulang OTP (${remaining}d)`;
+          let remaining = Math.max(0, Number(seconds) || 0);
+          function render() {
+            if (remaining <= 0) {
+              btn.disabled = false;
+              btn.textContent = defaultLabel;
+              if (timerId) {
+                clearInterval(timerId);
+                timerId = null;
+              }
+            } else {
+              btn.disabled = true;
+              btn.textContent = `${defaultLabel} (${remaining}d)`;
+            }
+          }
+          render();
+          if (remaining > 0) {
+            timerId = setInterval(function () {
+              remaining -= 1;
+              render();
+            }, 1000);
+          }
+        },
+        stop: function () {
+          if (timerId) {
+            clearInterval(timerId);
+            timerId = null;
+          }
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = defaultLabel;
+          }
         }
+      };
+    }
+
+    let pendingEmail = '';
+    let pendingForgotEmail = '';
+    const registerCooldown = createCooldownController(resendBtn, 'Kirim Ulang OTP');
+    const forgotCooldown = createCooldownController(resendForgotBtn, 'Kirim Ulang OTP');
+
+    function openForgotPanel() {
+      if (!loginPanel || !forgotPanel) return;
+      loginPanel.hidden = true;
+      forgotPanel.hidden = false;
+      if (forgotEmailForm) forgotEmailForm.hidden = false;
+      if (forgotResetForm) forgotResetForm.hidden = true;
+      const loginIdVal = (document.getElementById('login-id')?.value || '').trim();
+      const forgotEmailEl = document.getElementById('forgot-email');
+      if (forgotEmailEl && loginIdVal.includes('@')) {
+        forgotEmailEl.value = loginIdVal;
       }
-      renderState();
-      if (remaining > 0) {
-        resendTimerId = setInterval(function () {
-          remaining -= 1;
-          renderState();
-        }, 1000);
+      if (forgotEmailEl) forgotEmailEl.focus();
+    }
+
+    function returnToLoginPanel(prefillEmail, successMsg) {
+      if (!loginPanel || !forgotPanel) return;
+      forgotCooldown.stop();
+      forgotPanel.hidden = true;
+      loginPanel.hidden = false;
+      if (forgotEmailForm) forgotEmailForm.reset();
+      if (forgotResetForm) forgotResetForm.reset();
+      const loginIdEl = document.getElementById('login-id');
+      const loginPassEl = document.getElementById('login-password');
+      if (loginIdEl && prefillEmail) loginIdEl.value = prefillEmail;
+      if (loginPassEl) loginPassEl.value = '';
+      if (successMsg && masukForm) {
+        showAuthFeedback(masukForm, successMsg, false);
       }
+    }
+
+    if (forgotTrigger) {
+      forgotTrigger.addEventListener('click', function (e) {
+        e.preventDefault();
+        openForgotPanel();
+      });
+    }
+
+    backToLoginBtns.forEach(function (btn) {
+      if (btn) {
+        btn.addEventListener('click', function () {
+          returnToLoginPanel('', '');
+        });
+      }
+    });
+
+    if (forgotEmailForm) {
+      forgotEmailForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const emailEl = document.getElementById('forgot-email');
+        const emailVal = (emailEl ? emailEl.value : '').trim().toLowerCase();
+        const submitBtn = forgotEmailForm.querySelector('button[type="submit"]');
+
+        if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+          showAuthFeedback(forgotEmailForm, 'Masukkan alamat email terdaftar yang valid.', true);
+          return;
+        }
+
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Mengirim OTP...';
+        }
+
+        try {
+          const data = await api().auth.forgotPassword(emailVal);
+          pendingForgotEmail = data.email || emailVal;
+          if (forgotResetForm) {
+            forgotEmailForm.hidden = true;
+            forgotResetForm.hidden = false;
+            if (forgotTargetEl) forgotTargetEl.textContent = pendingForgotEmail;
+            if (forgotOtpInput) {
+              forgotOtpInput.value = '';
+              forgotOtpInput.focus();
+            }
+            showAuthFeedback(forgotResetForm, data.message || `Kode OTP dikirim ke ${pendingForgotEmail}.`, false);
+            forgotCooldown.start(data.cooldown || 60);
+          }
+        } catch (err) {
+          showAuthFeedback(forgotEmailForm, err.message || 'Gagal mengirim OTP reset kata sandi.', true);
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Kirim Kode OTP Reset';
+          }
+        }
+      });
+    }
+
+    if (forgotResetForm) {
+      forgotResetForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const otpVal = (forgotOtpInput ? forgotOtpInput.value : '').replace(/\s+/g, '');
+        const newPass = document.getElementById('forgot-new-pass')?.value || '';
+        const confirmPass = document.getElementById('forgot-confirm-pass')?.value || '';
+        const submitBtn = forgotResetForm.querySelector('button[type="submit"]');
+
+        if (!pendingForgotEmail) {
+          showAuthFeedback(forgotResetForm, 'Sesi email tidak ditemukan. Silakan ulangi dari langkah awal.', true);
+          return;
+        }
+        if (!/^\d{6}$/.test(otpVal)) {
+          showAuthFeedback(forgotResetForm, 'Masukkan 6 digit angka kode OTP dari emailmu.', true);
+          return;
+        }
+        if (newPass.length < 8) {
+          showAuthFeedback(forgotResetForm, 'Kata sandi baru minimal 8 karakter.', true);
+          return;
+        }
+        if (newPass !== confirmPass) {
+          showAuthFeedback(forgotResetForm, 'Konfirmasi kata sandi baru tidak cocok.', true);
+          return;
+        }
+
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Menyimpan...';
+        }
+
+        try {
+          const data = await api().auth.resetPassword(pendingForgotEmail, otpVal, newPass, confirmPass);
+          const resetEmail = pendingForgotEmail;
+          pendingForgotEmail = '';
+          returnToLoginPanel(resetEmail, data.message || 'Kata sandi berhasil direset. Silakan masuk dengan kata sandi baru.');
+        } catch (err) {
+          showAuthFeedback(forgotResetForm, err.message || 'Gagal mereset kata sandi.', true);
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Simpan Kata Sandi Baru';
+          }
+        }
+      });
+    }
+
+    if (resendForgotBtn) {
+      resendForgotBtn.addEventListener('click', async function () {
+        if (!pendingForgotEmail || resendForgotBtn.disabled) return;
+        resendForgotBtn.disabled = true;
+        resendForgotBtn.textContent = 'Mengirim ulang...';
+        try {
+          const data = await api().auth.forgotPassword(pendingForgotEmail);
+          showAuthFeedback(forgotResetForm, data.message || `Kode OTP baru dikirim ke ${pendingForgotEmail}.`, false);
+          forgotCooldown.start(data.cooldown || 60);
+        } catch (err) {
+          showAuthFeedback(forgotResetForm, err.message || 'Gagal mengirim ulang OTP.', true);
+          const retryAfter = err && err.payload && err.payload.retryAfter ? err.payload.retryAfter : 0;
+          if (retryAfter > 0) {
+            forgotCooldown.start(retryAfter);
+          } else {
+            resendForgotBtn.disabled = false;
+            resendForgotBtn.textContent = 'Kirim Ulang OTP';
+          }
+        }
+      });
     }
 
     if (masukForm) {
@@ -327,7 +512,7 @@
               otpInputEl.focus();
             }
             showAuthFeedback(otpForm, data.message || `Kode OTP dikirim ke ${pendingEmail}.`, false);
-            startResendCooldown(data.cooldown || 60);
+            registerCooldown.start(data.cooldown || 60);
           }
         } catch (err) {
           showAuthFeedback(daftarForm, err.message || 'Gagal mengirim OTP. Periksa konfigurasi SMTP atau koneksi backend.', true);
@@ -363,10 +548,7 @@
 
         try {
           const data = await api().auth.verifyOtp(pendingEmail, otpVal);
-          if (resendTimerId) {
-            clearInterval(resendTimerId);
-            resendTimerId = null;
-          }
+          registerCooldown.stop();
           setUser(data.user);
           window.location.href = paths.profile;
         } catch (err) {
@@ -387,12 +569,12 @@
         try {
           const data = await api().auth.resendOtp(pendingEmail);
           showAuthFeedback(otpForm, data.message || `Kode OTP baru telah dikirim ke ${pendingEmail}.`, false);
-          startResendCooldown(data.cooldown || 60);
+          registerCooldown.start(data.cooldown || 60);
         } catch (err) {
           showAuthFeedback(otpForm, err.message || 'Gagal mengirim ulang OTP.', true);
           const retryAfter = err && err.payload && err.payload.retryAfter ? err.payload.retryAfter : 0;
           if (retryAfter > 0) {
-            startResendCooldown(retryAfter);
+            registerCooldown.start(retryAfter);
           } else {
             resendBtn.disabled = false;
             resendBtn.textContent = 'Kirim Ulang OTP';
@@ -403,6 +585,7 @@
 
     if (changeEmailBtn && daftarForm && otpForm) {
       changeEmailBtn.addEventListener('click', function () {
+        registerCooldown.stop();
         otpForm.hidden = true;
         daftarForm.hidden = false;
         if (otpInputEl) otpInputEl.value = '';

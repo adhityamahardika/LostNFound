@@ -137,6 +137,21 @@ if ($method === 'POST') {
         exit;
     }
 
+    if ($action === 'change_password') {
+        handleChangePassword($pdo, $inputData);
+        exit;
+    }
+
+    if ($action === 'forgot_password') {
+        handleForgotPassword($pdo, $inputData);
+        exit;
+    }
+
+    if ($action === 'reset_password') {
+        handleResetPassword($pdo, $inputData);
+        exit;
+    }
+
     if ($action === 'login' || $action === '') {
         handleLogin($pdo, $inputData);
         exit;
@@ -511,5 +526,229 @@ function handleVerifyOtp($pdo, $inputData) {
             $pdo->rollBack();
         }
         sendAuthError(500, 'Gagal memverifikasi kode OTP: ' . $e->getMessage());
+    }
+}
+
+function ensurePasswordResetsTable($pdo) {
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS `password_resets` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `email` VARCHAR(100) NOT NULL UNIQUE,
+            `otp_hash` VARCHAR(255) NOT NULL,
+            `attempts` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `sent_count` SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+            `last_sent_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            `expires_at` DATETIME NOT NULL,
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ");
+}
+
+function handleChangePassword($pdo, $inputData) {
+    $sessionUser = getSessionUser();
+    if (!$sessionUser || empty($sessionUser['id'])) {
+        sendAuthError(401, 'Silakan masuk terlebih dahulu untuk mengganti kata sandi.');
+    }
+
+    $oldPassword     = (string)($inputData['old_password'] ?? '');
+    $newPassword     = (string)($inputData['new_password'] ?? '');
+    $confirmPassword = array_key_exists('confirm_password', $inputData) ? (string)$inputData['confirm_password'] : $newPassword;
+
+    if ($oldPassword === '' || $newPassword === '') {
+        sendAuthError(400, 'Kata sandi saat ini dan kata sandi baru wajib diisi.');
+    }
+
+    if (strlen($newPassword) < 8) {
+        sendAuthError(400, 'Kata sandi baru minimal 8 karakter.');
+    }
+
+    if ($newPassword !== $confirmPassword) {
+        sendAuthError(400, 'Konfirmasi kata sandi baru tidak cocok.');
+    }
+
+    if ($oldPassword === $newPassword) {
+        sendAuthError(400, 'Kata sandi baru harus berbeda dari kata sandi saat ini.');
+    }
+
+    try {
+        $stmt = $pdo->prepare("SELECT `id`, `password_hash` FROM `users` WHERE `id` = ? LIMIT 1");
+        $stmt->execute([(int)$sessionUser['id']]);
+        $row = $stmt->fetch();
+
+        if (!$row || !password_verify($oldPassword, $row['password_hash'])) {
+            sendAuthError(400, 'Kata sandi saat ini salah.');
+        }
+
+        $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
+        $upd = $pdo->prepare("UPDATE `users` SET `password_hash` = ? WHERE `id` = ?");
+        $upd->execute([$newHash, (int)$row['id']]);
+
+        echo json_encode([
+            'success' => true,
+            'message' => 'Kata sandi berhasil diperbarui.'
+        ]);
+    } catch (PDOException $e) {
+        sendAuthError(500, 'Gagal memperbarui kata sandi: ' . $e->getMessage());
+    }
+}
+
+function handleForgotPassword($pdo, $inputData) {
+    $email = strtolower(trim((string)($inputData['email'] ?? '')));
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        sendAuthError(400, 'Masukkan alamat email yang valid.');
+    }
+
+    try {
+        $stmtUser = $pdo->prepare("SELECT `id`, `name`, `email` FROM `users` WHERE LOWER(`email`) = LOWER(?) LIMIT 1");
+        $stmtUser->execute([$email]);
+        $userRow = $stmtUser->fetch();
+
+        if (!$userRow) {
+            sendAuthError(404, 'Email tersebut belum terdaftar.');
+        }
+
+        ensurePasswordResetsTable($pdo);
+
+        $stmtCooldown = $pdo->prepare("
+            SELECT `id`, TIMESTAMPDIFF(SECOND, `last_sent_at`, NOW()) AS `elapsed_seconds`
+            FROM `password_resets`
+            WHERE LOWER(`email`) = LOWER(?)
+            LIMIT 1
+        ");
+        $stmtCooldown->execute([$userRow['email']]);
+        $existingPending = $stmtCooldown->fetch();
+
+        if ($existingPending && $existingPending['elapsed_seconds'] !== null) {
+            $elapsed = (int)$existingPending['elapsed_seconds'];
+            if ($elapsed < OTP_RESEND_COOLDOWN_SECONDS) {
+                $wait = OTP_RESEND_COOLDOWN_SECONDS - $elapsed;
+                sendAuthError(
+                    429,
+                    "Tunggu {$wait} detik sebelum meminta kode OTP reset sandi lagi.",
+                    ['retryAfter' => $wait]
+                );
+            }
+        }
+
+        $otpCode = generateOtpCode();
+        $otpHash = password_hash($otpCode, PASSWORD_DEFAULT);
+
+        $pdo->beginTransaction();
+
+        $upsert = $pdo->prepare("
+            INSERT INTO `password_resets`
+                (`email`, `otp_hash`, `attempts`, `sent_count`, `last_sent_at`, `expires_at`)
+            VALUES
+                (?, ?, 0, 1, NOW(), DATE_ADD(NOW(), INTERVAL ? SECOND))
+            ON DUPLICATE KEY UPDATE
+                `otp_hash`     = VALUES(`otp_hash`),
+                `attempts`     = 0,
+                `sent_count`   = `sent_count` + 1,
+                `last_sent_at` = NOW(),
+                `expires_at`   = VALUES(`expires_at`)
+        ");
+        $upsert->execute([
+            strtolower($userRow['email']),
+            $otpHash,
+            OTP_TTL_SECONDS
+        ]);
+
+        sendPasswordResetOtpEmail($userRow['email'], $userRow['name'], $otpCode, (int)(OTP_TTL_SECONDS / 60));
+
+        $pdo->commit();
+
+        echo json_encode([
+            'success'   => true,
+            'message'   => "Kode OTP reset kata sandi telah dikirim ke {$userRow['email']}.",
+            'email'     => $userRow['email'],
+            'expiresIn' => OTP_TTL_SECONDS,
+            'cooldown'  => OTP_RESEND_COOLDOWN_SECONDS
+        ]);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        sendAuthError(500, 'Gagal mengirim OTP reset kata sandi: ' . $e->getMessage());
+    }
+}
+
+function handleResetPassword($pdo, $inputData) {
+    $email           = strtolower(trim((string)($inputData['email'] ?? '')));
+    $otp             = preg_replace('/\s+/', '', (string)($inputData['otp'] ?? ''));
+    $newPassword     = (string)($inputData['new_password'] ?? '');
+    $confirmPassword = array_key_exists('confirm_password', $inputData) ? (string)$inputData['confirm_password'] : $newPassword;
+
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        sendAuthError(400, 'Alamat email tidak valid.');
+    }
+
+    if (!preg_match('/^\d{6}$/', $otp)) {
+        sendAuthError(400, 'Kode OTP harus berupa 6 digit angka.');
+    }
+
+    if (strlen($newPassword) < 8) {
+        sendAuthError(400, 'Kata sandi baru minimal 8 karakter.');
+    }
+
+    if ($newPassword !== $confirmPassword) {
+        sendAuthError(400, 'Konfirmasi kata sandi baru tidak cocok.');
+    }
+
+    try {
+        ensurePasswordResetsTable($pdo);
+
+        $stmt = $pdo->prepare("
+            SELECT *, (`expires_at` < NOW()) AS `is_expired`
+            FROM `password_resets`
+            WHERE LOWER(`email`) = LOWER(?)
+            LIMIT 1
+        ");
+        $stmt->execute([$email]);
+        $pending = $stmt->fetch();
+
+        if (!$pending) {
+            sendAuthError(404, 'Permintaan reset kata sandi tidak ditemukan. Silakan kirim OTP lagi.');
+        }
+
+        if ((int)$pending['is_expired'] === 1) {
+            sendAuthError(400, 'Kode OTP sudah kedaluwarsa. Silakan kirim ulang kode OTP.');
+        }
+
+        $attempts = (int)$pending['attempts'];
+        if ($attempts >= OTP_MAX_ATTEMPTS) {
+            sendAuthError(429, 'Terlalu banyak percobaan OTP yang salah. Silakan kirim ulang kode OTP baru.');
+        }
+
+        if (!password_verify($otp, $pending['otp_hash'])) {
+            $newAttempts = $attempts + 1;
+            $inc = $pdo->prepare("UPDATE `password_resets` SET `attempts` = ? WHERE `id` = ?");
+            $inc->execute([$newAttempts, $pending['id']]);
+            $remaining = max(0, OTP_MAX_ATTEMPTS - $newAttempts);
+            if ($remaining === 0) {
+                sendAuthError(429, 'Kode OTP salah dan batas percobaan habis. Silakan kirim ulang kode OTP.');
+            }
+            sendAuthError(400, "Kode OTP tidak sesuai. Sisa percobaan: {$remaining} kali.");
+        }
+
+        $pdo->beginTransaction();
+
+        $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
+        $updUser = $pdo->prepare("UPDATE `users` SET `password_hash` = ? WHERE LOWER(`email`) = LOWER(?)");
+        $updUser->execute([$newHash, $email]);
+
+        $delReset = $pdo->prepare("DELETE FROM `password_resets` WHERE `id` = ?");
+        $delReset->execute([$pending['id']]);
+
+        $pdo->commit();
+
+        echo json_encode([
+            'success' => true,
+            'message' => 'Kata sandi berhasil direset. Silakan masuk dengan kata sandi baru.'
+        ]);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        sendAuthError(500, 'Gagal mereset kata sandi: ' . $e->getMessage());
     }
 }

@@ -243,6 +243,8 @@
     }).join('');
   }
 
+  let currentProfileUser = null;
+
   async function initProfile() {
     const api = window.LostnFoundAPI;
     let user = null;
@@ -251,6 +253,7 @@
       const authData = await api.auth.me();
       if (!authData.authenticated || !authData.user) return;
       user = authData.user;
+      currentProfileUser = user;
     } catch (err) {
       const container = document.getElementById('profile-laporan-list');
       if (container) {
@@ -334,6 +337,218 @@
             alert(err.message || 'Gagal menghapus laporan.');
             btn.disabled = false;
             btn.textContent = 'Hapus';
+          }
+        }
+      });
+    }
+
+    const changePassForm = document.getElementById('change-password-form');
+    const feedbackBox = document.getElementById('change-pass-feedback');
+    const otpPanel = document.getElementById('profile-otp-reset-panel');
+    const otpFeedbackBox = document.getElementById('profile-otp-feedback');
+    const otpEmailEl = document.getElementById('profile-otp-email');
+    const forgotTriggerBtn = document.getElementById('btn-profile-forgot-pass');
+    const sendOtpBtn = document.getElementById('btn-profile-send-otp');
+    const backToOldPassBtn = document.getElementById('btn-profile-back-pass');
+    const otpResetForm = document.getElementById('profile-otp-reset-form');
+
+    function showSettingsFeedback(boxEl, message, isError) {
+      if (!boxEl) return;
+      boxEl.textContent = message;
+      boxEl.hidden = false;
+      if (isError) {
+        boxEl.style.background = '#fee2e2';
+        boxEl.style.color = '#b91c1c';
+        boxEl.style.border = '1px solid #fecaca';
+      } else {
+        boxEl.style.background = '#d1fae5';
+        boxEl.style.color = '#065f46';
+        boxEl.style.border = '1px solid #a7f3d0';
+      }
+    }
+
+    let otpCooldownTimer = null;
+    function startProfileOtpCooldown(seconds) {
+      if (!sendOtpBtn) return;
+      if (otpCooldownTimer) {
+        clearInterval(otpCooldownTimer);
+        otpCooldownTimer = null;
+      }
+      let remaining = Math.max(0, Number(seconds) || 0);
+      function render() {
+        if (remaining <= 0) {
+          sendOtpBtn.disabled = false;
+          sendOtpBtn.textContent = otpResetForm && !otpResetForm.hidden ? 'Kirim Ulang OTP' : 'Kirim Kode OTP ke Email';
+          if (otpCooldownTimer) {
+            clearInterval(otpCooldownTimer);
+            otpCooldownTimer = null;
+          }
+        } else {
+          sendOtpBtn.disabled = true;
+          sendOtpBtn.textContent = `Kirim Ulang OTP (${remaining}d)`;
+        }
+      }
+      render();
+      if (remaining > 0) {
+        otpCooldownTimer = setInterval(function () {
+          remaining -= 1;
+          render();
+        }, 1000);
+      }
+    }
+
+    if (changePassForm) {
+      changePassForm.addEventListener('reset', function () {
+        if (feedbackBox) feedbackBox.hidden = true;
+      });
+      changePassForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const oldPass = document.getElementById('change-old-pass')?.value || '';
+        const newPass = document.getElementById('change-new-pass')?.value || '';
+        const confirmPass = document.getElementById('change-confirm-pass')?.value || '';
+        const saveBtn = document.getElementById('btn-save-password');
+
+        if (!oldPass || !newPass || !confirmPass) {
+          showSettingsFeedback(feedbackBox, 'Semua kolom kata sandi wajib diisi.', true);
+          return;
+        }
+        if (newPass.length < 8) {
+          showSettingsFeedback(feedbackBox, 'Kata sandi baru minimal 8 karakter.', true);
+          return;
+        }
+        if (newPass !== confirmPass) {
+          showSettingsFeedback(feedbackBox, 'Konfirmasi kata sandi baru tidak cocok.', true);
+          return;
+        }
+        if (oldPass === newPass) {
+          showSettingsFeedback(feedbackBox, 'Kata sandi baru harus berbeda dari kata sandi saat ini.', true);
+          return;
+        }
+
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.textContent = 'Menyimpan...';
+        }
+        try {
+          const res = await window.LostnFoundAPI.auth.changePassword(oldPass, newPass, confirmPass);
+          changePassForm.reset();
+          showSettingsFeedback(feedbackBox, res.message || 'Kata sandi berhasil diperbarui.', false);
+        } catch (err) {
+          showSettingsFeedback(feedbackBox, err.message || 'Gagal memperbarui kata sandi.', true);
+        } finally {
+          if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Simpan Kata Sandi';
+          }
+        }
+      });
+    }
+
+    if (forgotTriggerBtn && otpPanel && changePassForm) {
+      forgotTriggerBtn.addEventListener('click', function () {
+        const activeUser = currentProfileUser || (window.LostnFoundAuth ? window.LostnFoundAuth.getUser() : null);
+        const email = activeUser && activeUser.email ? activeUser.email : '';
+        if (!email) {
+          showSettingsFeedback(feedbackBox, 'Data email akun tidak ditemukan. Coba muat ulang halaman.', true);
+          return;
+        }
+        changePassForm.hidden = true;
+        otpPanel.hidden = false;
+        if (otpEmailEl) otpEmailEl.textContent = email;
+        if (otpFeedbackBox) otpFeedbackBox.hidden = true;
+        if (otpResetForm) {
+          otpResetForm.reset();
+          otpResetForm.hidden = true;
+        }
+      });
+    }
+
+    if (backToOldPassBtn && otpPanel && changePassForm) {
+      backToOldPassBtn.addEventListener('click', function () {
+        otpPanel.hidden = true;
+        changePassForm.hidden = false;
+        if (otpFeedbackBox) otpFeedbackBox.hidden = true;
+      });
+    }
+
+    if (sendOtpBtn) {
+      sendOtpBtn.addEventListener('click', async function () {
+        const activeUser = currentProfileUser || (window.LostnFoundAuth ? window.LostnFoundAuth.getUser() : null);
+        const email = activeUser && activeUser.email ? activeUser.email : '';
+        if (!email || sendOtpBtn.disabled) return;
+
+        sendOtpBtn.disabled = true;
+        sendOtpBtn.textContent = 'Mengirim OTP...';
+        try {
+          const res = await window.LostnFoundAPI.auth.forgotPassword(email);
+          if (otpResetForm) otpResetForm.hidden = false;
+          showSettingsFeedback(otpFeedbackBox, res.message || `Kode OTP dikirim ke ${email}.`, false);
+          startProfileOtpCooldown(res.cooldown || 60);
+          const otpInput = document.getElementById('profile-otp-code');
+          if (otpInput) otpInput.focus();
+        } catch (err) {
+          showSettingsFeedback(otpFeedbackBox, err.message || 'Gagal mengirim OTP reset kata sandi.', true);
+          const retryAfter = err && err.payload && err.payload.retryAfter ? err.payload.retryAfter : 0;
+          if (retryAfter > 0) {
+            if (otpResetForm) otpResetForm.hidden = false;
+            startProfileOtpCooldown(retryAfter);
+          } else {
+            sendOtpBtn.disabled = false;
+            sendOtpBtn.textContent = otpResetForm && !otpResetForm.hidden ? 'Kirim Ulang OTP' : 'Kirim Kode OTP ke Email';
+          }
+        }
+      });
+    }
+
+    if (otpResetForm) {
+      otpResetForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const activeUser = currentProfileUser || (window.LostnFoundAuth ? window.LostnFoundAuth.getUser() : null);
+        const email = activeUser && activeUser.email ? activeUser.email : '';
+        const otpVal = (document.getElementById('profile-otp-code')?.value || '').replace(/\s+/g, '');
+        const newPass = document.getElementById('profile-otp-new-pass')?.value || '';
+        const confirmPass = document.getElementById('profile-otp-confirm-pass')?.value || '';
+        const submitBtn = document.getElementById('btn-profile-otp-submit');
+
+        if (!email) {
+          showSettingsFeedback(otpFeedbackBox, 'Data email akun tidak ditemukan.', true);
+          return;
+        }
+        if (!/^\d{6}$/.test(otpVal)) {
+          showSettingsFeedback(otpFeedbackBox, 'Masukkan 6 digit angka kode OTP dari email Anda.', true);
+          return;
+        }
+        if (newPass.length < 8) {
+          showSettingsFeedback(otpFeedbackBox, 'Kata sandi baru minimal 8 karakter.', true);
+          return;
+        }
+        if (newPass !== confirmPass) {
+          showSettingsFeedback(otpFeedbackBox, 'Konfirmasi kata sandi baru tidak cocok.', true);
+          return;
+        }
+
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Memproses...';
+        }
+        try {
+          await window.LostnFoundAPI.auth.resetPassword(email, otpVal, newPass, confirmPass);
+          if (otpCooldownTimer) {
+            clearInterval(otpCooldownTimer);
+            otpCooldownTimer = null;
+          }
+          otpResetForm.reset();
+          otpResetForm.hidden = true;
+          otpPanel.hidden = true;
+          changePassForm.reset();
+          changePassForm.hidden = false;
+          showSettingsFeedback(feedbackBox, 'Kata sandi berhasil diperbarui melalui OTP email.', false);
+        } catch (err) {
+          showSettingsFeedback(otpFeedbackBox, err.message || 'Gagal mereset kata sandi.', true);
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Verifikasi OTP & Simpan Sandi';
           }
         }
       });

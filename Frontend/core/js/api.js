@@ -119,6 +119,36 @@
           body: { email, otp }
         });
       },
+      changePassword: function (oldPassword, newPassword, confirmPassword) {
+        return request('auth.php', {
+          method: 'POST',
+          params: { action: 'change_password' },
+          body: {
+            old_password: oldPassword,
+            new_password: newPassword,
+            confirm_password: confirmPassword
+          }
+        });
+      },
+      forgotPassword: function (email) {
+        return request('auth.php', {
+          method: 'POST',
+          params: { action: 'forgot_password' },
+          body: { email }
+        });
+      },
+      resetPassword: function (email, otp, newPassword, confirmPassword) {
+        return request('auth.php', {
+          method: 'POST',
+          params: { action: 'reset_password' },
+          body: {
+            email,
+            otp,
+            new_password: newPassword,
+            confirm_password: confirmPassword
+          }
+        });
+      },
       logout: function () {
         return request('auth.php', {
           method: 'POST',

@@ -168,48 +168,83 @@
       <!-- TAB 3: PENGATURAN AKUN & PRIVASI -->
       <section class="profile-tab-pane" id="pane-settings" aria-label="Pengaturan Akun">
         <div class="settings-box">
-          <h3>Preferensi Privasi & Akun</h3>
+          <h3>Keamanan &amp; Ganti Kata Sandi</h3>
 
-          <form action="#" method="post">
+          <div class="setting-toggle-row" style="margin-bottom: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border-subtle);">
+            <div class="info">
+              <strong>Privasi Nomor Telepon Terjaga</strong>
+              <p>Nomor telepon tidak pernah dipublikasikan pada daftar barang maupun halaman detail. Komunikasi hanya lewat chat internal.</p>
+            </div>
+          </div>
+
+          <form id="change-password-form">
             <div class="settings-group">
-              
-              <div class="setting-toggle-row">
-                <div class="info">
-                  <strong>Sembunyikan Nomor Telepon dari Publik</strong>
-                  <p>Hanya gunakan chat internal setelah klaim ciri rahasia disetujui demi keamanan privasi.</p>
-                </div>
-                <label class="custom-checkbox">
-                  <input type="checkbox" name="hide_phone" checked>
-                </label>
-              </div>
+              <div id="change-pass-feedback" role="alert" hidden style="padding:0.75rem 1rem;border-radius:10px;font-size:0.875rem;font-weight:600;margin-bottom:1rem;"></div>
 
-              <div class="setting-toggle-row" style="border-top: 1px solid var(--border-subtle); padding-top: 1rem;">
-                <div class="info">
-                  <strong>Notifikasi Email Saat Ada Klaim Baru</strong>
-                  <p>Menerima email kampus jika ada orang yang mengklaim barang temuan yang Anda laporkan.</p>
+              <div class="form-group">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.4rem;">
+                  <label for="change-old-pass" class="form-label" style="margin:0;">Kata Sandi Saat Ini</label>
+                  <button type="button" id="btn-profile-forgot-pass" style="background:none;border:none;padding:0;color:var(--brand-teal);font-size:0.84rem;font-weight:600;cursor:pointer;text-decoration:underline;">
+                    Lupa kata sandi? Reset via OTP email
+                  </button>
                 </div>
-                <label class="custom-checkbox">
-                  <input type="checkbox" name="notif_email" checked>
-                </label>
-              </div>
-
-              <div class="form-group" style="border-top: 1px solid var(--border-subtle); padding-top: 1.25rem;">
-                <label for="change-old-pass" class="form-label">Kata Sandi Saat Ini</label>
-                <input type="password" id="change-old-pass" class="form-control" placeholder="Masukkan kata sandi lama">
+                <input type="password" id="change-old-pass" class="form-control" placeholder="Masukkan kata sandi lama" autocomplete="current-password" required>
               </div>
 
               <div class="form-group">
                 <label for="change-new-pass" class="form-label">Kata Sandi Baru</label>
-                <input type="password" id="change-new-pass" class="form-control" placeholder="Minimal 8 karakter unik">
+                <input type="password" id="change-new-pass" class="form-control" placeholder="Minimal 8 karakter" autocomplete="new-password" required>
+              </div>
+
+              <div class="form-group">
+                <label for="change-confirm-pass" class="form-label">Konfirmasi Kata Sandi Baru</label>
+                <input type="password" id="change-confirm-pass" class="form-control" placeholder="Ulangi kata sandi baru" autocomplete="new-password" required>
               </div>
 
               <div style="margin-top: 1rem; display: flex; gap: 0.75rem;">
-                <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+                <button type="submit" class="btn btn-primary" id="btn-save-password">Simpan Kata Sandi</button>
                 <button type="reset" class="btn btn-outline">Batal</button>
               </div>
 
             </div>
           </form>
+
+          <div id="profile-otp-reset-panel" hidden>
+            <div id="profile-otp-feedback" role="alert" hidden style="padding:0.75rem 1rem;border-radius:10px;font-size:0.875rem;font-weight:600;margin-bottom:1rem;"></div>
+
+            <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:0.9rem 1rem;margin-bottom:1rem;">
+              <p style="margin:0 0 0.2rem;font-size:0.86rem;color:var(--text-muted);">Kirim kode OTP 6 digit untuk mereset kata sandi ke email akun Anda:</p>
+              <strong id="profile-otp-email" style="font-size:0.95rem;color:var(--brand-teal);word-break:break-all;">-</strong>
+            </div>
+
+            <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-bottom:1rem;">
+              <button type="button" class="btn btn-primary" id="btn-profile-send-otp">Kirim Kode OTP ke Email</button>
+              <button type="button" class="btn btn-outline" id="btn-profile-back-pass">Pakai Kata Sandi Lama</button>
+            </div>
+
+            <form id="profile-otp-reset-form" hidden>
+              <div class="settings-group">
+                <div class="form-group">
+                  <label for="profile-otp-code" class="form-label">Kode OTP (6 Digit)</label>
+                  <input type="text" id="profile-otp-code" class="form-control" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" style="letter-spacing:0.35rem;font-weight:700;text-align:center;" required>
+                </div>
+
+                <div class="form-group">
+                  <label for="profile-otp-new-pass" class="form-label">Kata Sandi Baru</label>
+                  <input type="password" id="profile-otp-new-pass" class="form-control" placeholder="Minimal 8 karakter" autocomplete="new-password" required>
+                </div>
+
+                <div class="form-group">
+                  <label for="profile-otp-confirm-pass" class="form-label">Konfirmasi Kata Sandi Baru</label>
+                  <input type="password" id="profile-otp-confirm-pass" class="form-control" placeholder="Ulangi kata sandi baru" autocomplete="new-password" required>
+                </div>
+
+                <div style="margin-top: 1rem;">
+                  <button type="submit" class="btn btn-primary" id="btn-profile-otp-submit">Verifikasi OTP &amp; Simpan Sandi</button>
+                </div>
+              </div>
+            </form>
+          </div>
         </div>
       </section>
 

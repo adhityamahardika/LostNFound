@@ -164,27 +164,29 @@ function sendSmtpHtmlEmail($toEmail, $toName, $subject, $htmlBody, $textBody) {
     }
 }
 
-function sendCampusOtpEmail($toEmail, $toName, $otpCode, $expiresMinutes = 10) {
+function sendOtpTemplateEmail($toEmail, $toName, $subject, $heading, $introLine, $otpCode, $expiresMinutes, $footerNote) {
     $safeName = htmlspecialchars((string)$toName, ENT_QUOTES, 'UTF-8');
     $safeOtp = htmlspecialchars((string)$otpCode, ENT_QUOTES, 'UTF-8');
+    $safeHeading = htmlspecialchars((string)$heading, ENT_QUOTES, 'UTF-8');
+    $safeIntro = htmlspecialchars((string)$introLine, ENT_QUOTES, 'UTF-8');
+    $safeFooter = htmlspecialchars((string)$footerNote, ENT_QUOTES, 'UTF-8');
     $minutes = (int)$expiresMinutes;
 
-    $subject = "Kode Verifikasi Akun LostnFound: {$otpCode}";
-
     $textBody = "Halo {$toName},\n\n"
-        . "Kode OTP verifikasi akun LostnFound Kampus Anda adalah: {$otpCode}\n"
+        . "{$introLine}\n"
+        . "Kode OTP Anda: {$otpCode}\n"
         . "Kode ini berlaku selama {$minutes} menit. Jangan bagikan kode ini kepada siapa pun.\n\n"
-        . "Jika Anda tidak merasa mendaftar di LostnFound, abaikan email ini.\n";
+        . "{$footerNote}\n";
 
     $htmlBody = <<<HTML
 <!DOCTYPE html>
 <html lang="id">
 <body style="margin:0;padding:24px;background:#f4f7f9;font-family:Arial,Helvetica,sans-serif;color:#1e293b;">
   <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;border:1px solid #e2e8f0;padding:28px;">
-    <h2 style="margin:0 0 12px;color:#0f4c5c;font-size:20px;">Verifikasi Email Kampus</h2>
+    <h2 style="margin:0 0 12px;color:#0f4c5c;font-size:20px;">{$safeHeading}</h2>
     <p style="margin:0 0 16px;font-size:14px;line-height:1.6;">
       Halo <strong>{$safeName}</strong>,<br>
-      Gunakan kode OTP berikut untuk menyelesaikan pendaftaran akun <strong>LostnFound Kampus</strong> Anda:
+      {$safeIntro}
     </p>
     <div style="margin:20px 0;padding:16px;background:#f0fdfa;border:1px dashed #0f766e;border-radius:10px;text-align:center;">
       <span style="font-size:30px;font-weight:700;letter-spacing:8px;color:#0f4c5c;">{$safeOtp}</span>
@@ -193,7 +195,7 @@ function sendCampusOtpEmail($toEmail, $toName, $otpCode, $expiresMinutes = 10) {
       Kode berlaku selama <strong>{$minutes} menit</strong>. Demi keamanan, jangan bagikan kode ini kepada siapa pun.
     </p>
     <p style="margin:0;font-size:12px;color:#94a3b8;">
-      Jika Anda tidak merasa melakukan pendaftaran, Anda dapat mengabaikan email ini.
+      {$safeFooter}
     </p>
   </div>
 </body>
@@ -201,4 +203,30 @@ function sendCampusOtpEmail($toEmail, $toName, $otpCode, $expiresMinutes = 10) {
 HTML;
 
     sendSmtpHtmlEmail($toEmail, $toName, $subject, $htmlBody, $textBody);
+}
+
+function sendCampusOtpEmail($toEmail, $toName, $otpCode, $expiresMinutes = 10) {
+    sendOtpTemplateEmail(
+        $toEmail,
+        $toName,
+        "Kode Verifikasi Akun LostnFound: {$otpCode}",
+        'Verifikasi Email Kampus',
+        'Gunakan kode OTP berikut untuk menyelesaikan pendaftaran akun LostnFound Kampus Anda:',
+        $otpCode,
+        $expiresMinutes,
+        'Jika Anda tidak merasa melakukan pendaftaran, Anda dapat mengabaikan email ini.'
+    );
+}
+
+function sendPasswordResetOtpEmail($toEmail, $toName, $otpCode, $expiresMinutes = 10) {
+    sendOtpTemplateEmail(
+        $toEmail,
+        $toName,
+        "Kode Reset Kata Sandi LostnFound: {$otpCode}",
+        'Reset Kata Sandi Akun',
+        'Kami menerima permintaan untuk mereset kata sandi akun LostnFound Kampus Anda. Masukkan kode OTP berikut:',
+        $otpCode,
+        $expiresMinutes,
+        'Jika Anda tidak merasa meminta reset kata sandi, segera abaikan email ini dan amankan akun Anda.'
+    );
 }

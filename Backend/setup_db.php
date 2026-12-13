@@ -73,7 +73,7 @@ try {
         $pdo->exec("ALTER TABLE `laporan` ADD COLUMN `foto_3` VARCHAR(255) DEFAULT NULL AFTER `foto_2`");
     }
 
-    echo "[✓] Tabel 'users', 'email_otps', 'laporan', 'conversations', 'messages', dan data awal berhasil dibuat/diperbarui.\n";
+    echo "[✓] Tabel 'users', 'email_otps', 'password_resets', 'laporan', 'conversations', 'messages', dan data awal berhasil dibuat/diperbarui.\n";
 
     // 5. Verifikasi isi tabel
     $stmtUsers = $pdo->query("SELECT COUNT(*) AS total FROM `users`");
