@@ -54,6 +54,8 @@ CREATE TABLE IF NOT EXISTS `laporan` (
     `deskripsi` TEXT NOT NULL,
     `ciri_rahasia` TEXT DEFAULT NULL,
     `foto` VARCHAR(255) DEFAULT NULL,
+    `foto_2` VARCHAR(255) DEFAULT NULL,
+    `foto_3` VARCHAR(255) DEFAULT NULL,
     `status` ENUM('Hilang', 'Ditemukan', 'Diklaim', 'Dikembalikan') NOT NULL DEFAULT 'Hilang',
     `pelapor_email` VARCHAR(100) DEFAULT NULL,
     `pelapor_name` VARCHAR(100) DEFAULT NULL,

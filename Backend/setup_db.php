@@ -65,6 +65,14 @@ try {
         $pdo->exec("ALTER TABLE `messages` ADD COLUMN `attachment` VARCHAR(255) DEFAULT NULL AFTER `message`");
     }
 
+    // Pastikan kolom foto_2 dan foto_3 tersedia pada tabel laporan untuk multi-foto (maks 3 gambar)
+    if (!$pdo->query("SHOW COLUMNS FROM `laporan` LIKE 'foto_2'")->fetch()) {
+        $pdo->exec("ALTER TABLE `laporan` ADD COLUMN `foto_2` VARCHAR(255) DEFAULT NULL AFTER `foto`");
+    }
+    if (!$pdo->query("SHOW COLUMNS FROM `laporan` LIKE 'foto_3'")->fetch()) {
+        $pdo->exec("ALTER TABLE `laporan` ADD COLUMN `foto_3` VARCHAR(255) DEFAULT NULL AFTER `foto_2`");
+    }
+
     echo "[✓] Tabel 'users', 'email_otps', 'laporan', 'conversations', 'messages', dan data awal berhasil dibuat/diperbarui.\n";
 
     // 5. Verifikasi isi tabel

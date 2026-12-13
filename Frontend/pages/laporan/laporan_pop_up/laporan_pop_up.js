@@ -4,6 +4,7 @@
 (function () {
   'use strict';
 
+  const MAX_PHOTOS = 3;
   const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
   const ALLOWED_PHOTO_TYPES = ['image/png', 'image/jpeg'];
 
@@ -11,8 +12,11 @@
   const statusEl = document.getElementById('form-status');
   const photoErrorEl = document.getElementById('foto-error');
   const photoInput = document.getElementById('foto-barang');
-  const preview = document.getElementById('preview-foto');
+  const dropArea = document.getElementById('foto-drop-area');
+  const uploadLabel = document.getElementById('upload-text-label');
+  const previewGrid = document.getElementById('foto-preview-grid');
   const submitBtn = form ? form.querySelector('.btn-submit') : null;
+  let selectedPhotos = [];
 
   function todayLocalISO() {
     const d = new Date();
@@ -55,38 +59,82 @@
     document.getElementById('ciri-rahasia').required = isNemu;
   }
 
-  function previewImage(event) {
-    const file = event.target.files[0];
+  function renderPhotoPreviews() {
+    if (!previewGrid) return;
+    const { escapeHTML } = window.LostnFoundUtils;
+
+    if (selectedPhotos.length === 0) {
+      previewGrid.hidden = true;
+      previewGrid.innerHTML = '';
+      if (dropArea) dropArea.hidden = false;
+      if (uploadLabel) {
+        uploadLabel.textContent = 'Klik untuk unggah foto barang (maks. 3 foto, PNG/JPG, maks. 2 MB/foto)';
+      }
+      return;
+    }
+
+    previewGrid.hidden = false;
+    previewGrid.innerHTML = selectedPhotos.map(function (item, idx) {
+      const mainTag = idx === 0 ? '<span class="foto-badge-main">Utama</span>' : '';
+      return `
+        <div class="foto-preview-item">
+          <img src="${escapeHTML(item.dataUrl)}" alt="Pratinjau foto ${idx + 1}">
+          ${mainTag}
+          <button type="button" class="foto-remove-btn" data-remove-index="${idx}" aria-label="Hapus foto ${idx + 1}">&times;</button>
+        </div>
+      `;
+    }).join('');
+
+    if (dropArea) {
+      dropArea.hidden = selectedPhotos.length >= MAX_PHOTOS;
+    }
+    if (uploadLabel) {
+      uploadLabel.textContent = `Tambah foto lagi (${selectedPhotos.length}/${MAX_PHOTOS} terpasang, maks. 2 MB/foto)`;
+    }
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function () { resolve(reader.result); };
+      reader.onerror = function () { reject(new Error('Foto tidak dapat dibaca. Coba pilih file lain.')); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function previewImage(event) {
+    const files = Array.from(event.target.files || []);
     showPhotoError('');
+    if (!files.length) return;
 
-    const reset = function () {
-      preview.hidden = true;
-      preview.removeAttribute('src');
-      photoInput.value = '';
-    };
-
-    if (!file) { reset(); return; }
-    if (!ALLOWED_PHOTO_TYPES.includes(file.type)) {
-      showPhotoError('Format foto harus PNG atau JPG.');
-      reset();
-      return;
+    const errors = [];
+    for (let i = 0; i < files.length; i++) {
+      if (selectedPhotos.length >= MAX_PHOTOS) {
+        errors.push(`Maksimal ${MAX_PHOTOS} foto yang dapat diunggah.`);
+        break;
+      }
+      const file = files[i];
+      if (!ALLOWED_PHOTO_TYPES.includes(file.type)) {
+        errors.push(`"${file.name}": format foto harus PNG atau JPG.`);
+        continue;
+      }
+      if (file.size > MAX_PHOTO_BYTES) {
+        errors.push(`"${file.name}": ukuran foto maksimal 2 MB.`);
+        continue;
+      }
+      try {
+        const dataUrl = await readFileAsDataUrl(file);
+        selectedPhotos.push({ file: file, dataUrl: dataUrl });
+      } catch (err) {
+        errors.push(err.message || 'Foto gagal dibaca.');
+      }
     }
-    if (file.size > MAX_PHOTO_BYTES) {
-      showPhotoError('Ukuran foto maksimal 2 MB.');
-      reset();
-      return;
-    }
 
-    const reader = new FileReader();
-    reader.onload = function () {
-      preview.src = reader.result;
-      preview.hidden = false;
-    };
-    reader.onerror = function () {
-      showPhotoError('Foto tidak dapat dibaca. Coba pilih file lain.');
-      reset();
-    };
-    reader.readAsDataURL(file);
+    photoInput.value = '';
+    renderPhotoPreviews();
+    if (errors.length) {
+      showPhotoError(errors[0]);
+    }
   }
 
   let toastTimer = null;
@@ -113,9 +161,9 @@
 
   function resetForm() {
     form.reset();
-    preview.hidden = true;
-    preview.removeAttribute('src');
+    selectedPhotos = [];
     photoInput.value = '';
+    renderPhotoPreviews();
     showPhotoError('');
     statusEl.hidden = true;
 
@@ -165,9 +213,9 @@
       formData.append('penitipan', penitipan);
       formData.append('ciri_rahasia', ciriRahasia);
 
-      if (photoInput.files && photoInput.files[0]) {
-        formData.append('foto', photoInput.files[0]);
-      }
+      selectedPhotos.forEach(function (entry) {
+        formData.append('fotos[]', entry.file);
+      });
 
       try {
         await window.LostnFoundAPI.laporan.create(formData);
@@ -190,6 +238,18 @@
   document.getElementById('tab-hilang').addEventListener('click', function () { switchTab('hilang'); });
   document.getElementById('tab-nemu').addEventListener('click', function () { switchTab('nemu'); });
   photoInput.addEventListener('change', previewImage);
+  if (previewGrid) {
+    previewGrid.addEventListener('click', function (e) {
+      const btn = e.target.closest('.foto-remove-btn[data-remove-index]');
+      if (!btn) return;
+      const idx = Number(btn.dataset.removeIndex);
+      if (!Number.isNaN(idx) && idx >= 0 && idx < selectedPhotos.length) {
+        selectedPhotos.splice(idx, 1);
+        showPhotoError('');
+        renderPhotoPreviews();
+      }
+    });
+  }
   document.getElementById('tanggal').max = todayLocalISO();
 
   const lokasiSelect = document.getElementById('lokasi');

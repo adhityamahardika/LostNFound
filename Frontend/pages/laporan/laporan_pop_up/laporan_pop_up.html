@@ -27,14 +27,16 @@
             <!-- Tipe Laporan (Hidden) -->
             <input type="hidden" id="tipe-laporan" value="Hilang">
 
-            <!-- Area Upload Foto di Paling Atas  -->
-            <div class="form-group foto-upload-area">
-                <label for="foto-barang" id="foto-label">
-                    <span class="icon-plus" aria-hidden="true">+</span>
-                    <span class="upload-text">Klik untuk unggah foto barang (PNG/JPG, maks. 2 MB)</span>
-                </label>
-                <input type="file" id="foto-barang" accept="image/png, image/jpeg" aria-describedby="foto-error">
-                <img id="preview-foto" alt="Pratinjau foto barang yang dipilih" hidden>
+            <!-- Area Upload Foto di Paling Atas (maksimal 3 foto) -->
+            <div class="form-group foto-upload-wrapper">
+                <div class="foto-upload-area" id="foto-drop-area">
+                    <label for="foto-barang" id="foto-label">
+                        <span class="icon-plus" aria-hidden="true">+</span>
+                        <span class="upload-text" id="upload-text-label">Klik untuk unggah foto barang (maks. 3 foto, PNG/JPG, maks. 2 MB/foto)</span>
+                    </label>
+                    <input type="file" id="foto-barang" accept="image/png, image/jpeg" multiple aria-describedby="foto-error">
+                </div>
+                <div class="foto-preview-grid" id="foto-preview-grid" hidden></div>
             </div>
             <p class="field-error" id="foto-error" role="alert" hidden></p>
 

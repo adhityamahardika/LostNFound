@@ -15,11 +15,13 @@
       mainImage.style.overflow = '';
     }
 
-    document.querySelectorAll('.thumbnail').forEach(function (thumb) {
-      thumb.className = 'thumbnail skeleton';
-      thumb.innerHTML = '';
-      thumb.dataset.img = '';
-    });
+    const thumbList = document.querySelector('.thumbnail-list');
+    if (thumbList) {
+      thumbList.hidden = false;
+      thumbList.innerHTML = Array.from({ length: 3 }).map(function () {
+        return '<button type="button" class="thumbnail skeleton" aria-hidden="true" tabindex="-1"></button>';
+      }).join('');
+    }
 
     const badge = document.getElementById('item-badge') || document.querySelector('.badge');
     if (badge) {
@@ -281,7 +283,7 @@
       return;
     }
 
-    const { formatDate, formatKodeLaporan } = window.LostnFoundUtils;
+    const { escapeHTML, formatDate, formatKodeLaporan } = window.LostnFoundUtils;
 
     const badge = document.getElementById('item-badge') || document.querySelector('.badge');
     if (badge) {
@@ -328,19 +330,25 @@
         : '<strong>Ini barangmu?</strong><br>Kamu akan diminta menyebutkan ciri yang tidak terlihat di foto sebelum bisa menghubungi penemu.';
     }
 
+    const photos = (Array.isArray(item.fotos) && item.fotos.length) ? item.fotos : [item.img];
     const mainImage = document.getElementById('main-image');
     if (mainImage) {
       mainImage.classList.remove('skeleton');
-      renderImageElement(mainImage, item.img, item.nama);
+      renderImageElement(mainImage, photos[0], item.nama);
     }
 
-    document.querySelectorAll('.thumbnail').forEach(function (thumb, idx) {
-      thumb.classList.remove('skeleton');
-      thumb.dataset.img = item.img;
-      renderImageElement(thumb, item.img, `${item.nama} - Foto ${idx + 1}`);
-      thumb.classList.toggle('active', idx === 0);
-      thumb.setAttribute('aria-pressed', String(idx === 0));
-    });
+    const thumbList = document.querySelector('.thumbnail-list');
+    if (thumbList) {
+      if (photos.length <= 1) {
+        thumbList.innerHTML = '';
+        thumbList.hidden = true;
+      } else {
+        thumbList.hidden = false;
+        thumbList.innerHTML = photos.map(function (src, idx) {
+          return `<button type="button" class="thumbnail${idx === 0 ? ' active' : ''}" data-img="${escapeHTML(src)}" aria-pressed="${idx === 0 ? 'true' : 'false'}" aria-label="Lihat foto ${idx + 1}"><img src="${escapeHTML(src)}" alt="${escapeHTML(item.nama)} - Foto ${idx + 1}" style="width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit;"></button>`;
+        }).join('');
+      }
+    }
 
     const klaimBtn = document.getElementById('btn-klaim');
     if (klaimBtn) {
@@ -371,6 +379,9 @@
       const json = await window.LostnFoundAPI.laporan.getById(id);
       const itm = json.data;
       const { resolveImgUrl } = window.LostnFoundUtils;
+      const fotos = Array.isArray(itm.fotos) && itm.fotos.length
+        ? itm.fotos.map(resolveImgUrl)
+        : [resolveImgUrl(itm.foto || itm.img)];
       renderItemDetail({
         id: itm.id,
         tipe: itm.tipe || (itm.status === 'Ditemukan' ? 'Ditemukan' : 'Hilang'),
@@ -379,7 +390,8 @@
         lokasi: itm.lokasi,
         tanggal: itm.tanggal,
         status: itm.status,
-        img: resolveImgUrl(itm.foto || itm.img),
+        img: fotos[0],
+        fotos: fotos,
         deskripsi: itm.deskripsi,
         penitipan: itm.penitipan || (itm.status === 'Hilang' ? '-' : 'Pos Satpam, gerbang utama'),
         pelapor_email: itm.pelapor_email || '',

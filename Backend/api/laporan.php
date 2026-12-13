@@ -158,17 +158,18 @@ if ($method === 'POST') {
         'ciri_rahasia' => $ciriRahasia
     ]);
 
-    $fotoPath = extractUploadedPhoto($inputData);
-    if (empty($fotoPath)) {
-        $fotoPath = 'assets/nowrite.jpg';
-    }
+    ensureLaporanFotoColumns($pdo);
+    $uploadedPhotos = extractUploadedPhotos($inputData);
+    $fotoPath  = $uploadedPhotos[0] ?? 'assets/nowrite.jpg';
+    $foto2Path = $uploadedPhotos[1] ?? null;
+    $foto3Path = $uploadedPhotos[2] ?? null;
 
     try {
         $stmt = $pdo->prepare("
             INSERT INTO `laporan` 
-                (`tipe`, `nama_barang`, `jenis_barang`, `tanggal`, `lokasi`, `penitipan`, `deskripsi`, `ciri_rahasia`, `foto`, `status`, `pelapor_email`, `pelapor_name`)
+                (`tipe`, `nama_barang`, `jenis_barang`, `tanggal`, `lokasi`, `penitipan`, `deskripsi`, `ciri_rahasia`, `foto`, `foto_2`, `foto_3`, `status`, `pelapor_email`, `pelapor_name`)
             VALUES 
-                (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
 
         $stmt->execute([
@@ -181,6 +182,8 @@ if ($method === 'POST') {
             $deskripsi,
             $ciriRahasia ?: null,
             $fotoPath,
+            $foto2Path,
+            $foto3Path,
             $status,
             $pelaporEmail,
             $pelaporName
@@ -237,11 +240,21 @@ if ($method === 'PUT' || $method === 'PATCH') {
         'ciri_rahasia' => $ciriRahasia
     ]);
 
-    $newFotoPath = extractUploadedPhoto($inputData);
-    $fotoPath = $existing['foto'];
-    if (!empty($newFotoPath) && $newFotoPath !== $existing['foto']) {
-        deleteLocalUpload($existing['foto']);
-        $fotoPath = $newFotoPath;
+    ensureLaporanFotoColumns($pdo);
+    $newPhotos = extractUploadedPhotos($inputData);
+    $fotoPath  = $existing['foto'];
+    $foto2Path = $existing['foto_2'] ?? null;
+    $foto3Path = $existing['foto_3'] ?? null;
+    if (!empty($newPhotos)) {
+        $oldList = [$existing['foto'] ?? '', $existing['foto_2'] ?? '', $existing['foto_3'] ?? ''];
+        foreach ($oldList as $oldPath) {
+            if ($oldPath && !in_array($oldPath, $newPhotos, true)) {
+                deleteLocalUpload($oldPath);
+            }
+        }
+        $fotoPath  = $newPhotos[0] ?? 'assets/nowrite.jpg';
+        $foto2Path = $newPhotos[1] ?? null;
+        $foto3Path = $newPhotos[2] ?? null;
     }
 
     try {
@@ -256,6 +269,8 @@ if ($method === 'PUT' || $method === 'PATCH') {
                 `deskripsi` = ?,
                 `ciri_rahasia` = ?,
                 `foto` = ?,
+                `foto_2` = ?,
+                `foto_3` = ?,
                 `status` = ?
             WHERE `id` = ?
         ");
@@ -270,6 +285,8 @@ if ($method === 'PUT' || $method === 'PATCH') {
             $deskripsi,
             $ciriRahasia ?: null,
             $fotoPath ?: 'assets/nowrite.jpg',
+            $foto2Path,
+            $foto3Path,
             $status,
             $id
         ]);
@@ -304,6 +321,8 @@ if ($method === 'DELETE') {
 
     try {
         deleteLocalUpload($item['foto'] ?? '');
+        deleteLocalUpload($item['foto_2'] ?? '');
+        deleteLocalUpload($item['foto_3'] ?? '');
 
         $stmtDel = $pdo->prepare("DELETE FROM `laporan` WHERE `id` = ?");
         $stmtDel->execute([$id]);
@@ -483,7 +502,17 @@ function validateLaporanFields($fields) {
 function formatLaporanItem($row, $includePrivate = false) {
     if (!$row) return null;
 
-    $foto = $row['foto'] ?? '';
+    $fotos = array_values(array_filter([
+        $row['foto'] ?? '',
+        $row['foto_2'] ?? '',
+        $row['foto_3'] ?? ''
+    ], function ($p) {
+        return trim((string)$p) !== '';
+    }));
+    if (empty($fotos)) {
+        $fotos = ['assets/nowrite.jpg'];
+    }
+    $foto = $fotos[0];
 
     $formatted = [
         'id'               => (int)$row['id'],
@@ -498,6 +527,7 @@ function formatLaporanItem($row, $includePrivate = false) {
         'deskripsi'        => $row['deskripsi'],
         'has_ciri_rahasia' => !empty($row['ciri_rahasia']),
         'foto'             => $foto,
+        'fotos'            => $fotos,
         'img'              => $foto,
         'status'           => $row['status'],
         'pelapor_email'    => $row['pelapor_email'] ?? '',
@@ -514,23 +544,17 @@ function formatLaporanItem($row, $includePrivate = false) {
     return $formatted;
 }
 
-/**
- * Ekstrak foto dari $_FILES, Base64, atau URL/path teks
- */
-function extractUploadedPhoto($inputData) {
-    if (isset($_FILES['foto']) && $_FILES['foto']['error'] === UPLOAD_ERR_OK) {
-        return handleFileUpload($_FILES['foto']);
+function ensureLaporanFotoColumns($pdo) {
+    try {
+        if (!$pdo->query("SHOW COLUMNS FROM `laporan` LIKE 'foto_2'")->fetch()) {
+            $pdo->exec("ALTER TABLE `laporan` ADD COLUMN `foto_2` VARCHAR(255) DEFAULT NULL AFTER `foto`");
+        }
+        if (!$pdo->query("SHOW COLUMNS FROM `laporan` LIKE 'foto_3'")->fetch()) {
+            $pdo->exec("ALTER TABLE `laporan` ADD COLUMN `foto_3` VARCHAR(255) DEFAULT NULL AFTER `foto_2`");
+        }
+    } catch (PDOException $e) {
+        // Abaikan jika gagal mengecek kolom
     }
-    if (isset($_FILES['foto-barang']) && $_FILES['foto-barang']['error'] === UPLOAD_ERR_OK) {
-        return handleFileUpload($_FILES['foto-barang']);
-    }
-    if (!empty($inputData['foto']) && strpos($inputData['foto'], 'data:image') === 0) {
-        return handleBase64Image($inputData['foto']);
-    }
-    if (!empty($inputData['foto'])) {
-        return trim($inputData['foto']);
-    }
-    return '';
 }
 
 /**
@@ -548,38 +572,128 @@ function deleteLocalUpload($fotoPath) {
 }
 
 /**
- * Handle upload file dari form multipart
+ * Normalisasi struktur $_FILES['fotos'] (single maupun multiple) menjadi array file
  */
-function handleFileUpload($file) {
+function normalizeUploadedFileList($field) {
+    if (!isset($_FILES[$field])) return [];
+    $entry = $_FILES[$field];
+    if (!is_array($entry['name'])) {
+        return [$entry];
+    }
+    $list = [];
+    $count = count($entry['name']);
+    for ($i = 0; $i < $count; $i++) {
+        $list[] = [
+            'name'     => $entry['name'][$i] ?? '',
+            'type'     => $entry['type'][$i] ?? '',
+            'tmp_name' => $entry['tmp_name'][$i] ?? '',
+            'error'    => $entry['error'][$i] ?? UPLOAD_ERR_NO_FILE,
+            'size'     => $entry['size'][$i] ?? 0
+        ];
+    }
+    return $list;
+}
+
+/**
+ * Ekstrak hingga 3 foto dari $_FILES, Base64, atau URL/path teks
+ */
+function extractUploadedPhotos($inputData) {
+    $photos = [];
+    $fileCandidates = array_merge(
+        normalizeUploadedFileList('fotos'),
+        normalizeUploadedFileList('foto'),
+        normalizeUploadedFileList('foto_2'),
+        normalizeUploadedFileList('foto_3'),
+        normalizeUploadedFileList('foto-barang')
+    );
+
+    foreach ($fileCandidates as $file) {
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            continue;
+        }
+        if (count($photos) >= 3) {
+            break;
+        }
+        $saved = handleFileUploadOrFail($file, $photos);
+        if ($saved !== '') {
+            $photos[] = $saved;
+        }
+    }
+
+    if (count($photos) < 3 && !empty($inputData['fotos']) && is_array($inputData['fotos'])) {
+        foreach ($inputData['fotos'] as $rawFoto) {
+            if (count($photos) >= 3) break;
+            $val = trim((string)$rawFoto);
+            if ($val === '') continue;
+            if (strpos($val, 'data:image') === 0) {
+                $saved = handleBase64Image($val);
+                if ($saved !== '') $photos[] = $saved;
+            } else {
+                $photos[] = $val;
+            }
+        }
+    }
+
+    if (empty($photos) && !empty($inputData['foto'])) {
+        $val = trim((string)$inputData['foto']);
+        if (strpos($val, 'data:image') === 0) {
+            $saved = handleBase64Image($val);
+            if ($saved !== '') $photos[] = $saved;
+        } elseif ($val !== '') {
+            $photos[] = $val;
+        }
+    }
+
+    return array_slice($photos, 0, 3);
+}
+
+/**
+ * Handle upload 1 file foto dan tolak jika format/ukuran tidak valid
+ */
+function handleFileUploadOrFail($file, array $alreadySaved = []) {
+    $cleanupAndFail = function ($msg) use ($alreadySaved) {
+        foreach ($alreadySaved as $p) {
+            deleteLocalUpload($p);
+        }
+        sendJsonError(400, $msg);
+    };
+
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        $cleanupAndFail('Gagal mengunggah salah satu foto (kode error: ' . (int)$file['error'] . ').');
+    }
+
+    // Maksimal 5 MB per foto
+    if (($file['size'] ?? 0) > 5 * 1024 * 1024) {
+        $cleanupAndFail('Ukuran setiap foto maksimal 5 MB.');
+    }
+
+    $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
+    $fileInfo = @getimagesize($file['tmp_name']);
+    if (!$fileInfo || !in_array($fileInfo['mime'], $allowedMimes, true)) {
+        $cleanupAndFail('Format foto harus PNG, JPG, atau WebP.');
+    }
+
     $uploadDir = __DIR__ . '/../uploads/';
     if (!is_dir($uploadDir)) {
         mkdir($uploadDir, 0777, true);
     }
 
-    $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
-    $fileInfo = getimagesize($file['tmp_name']);
-    if (!$fileInfo || !in_array($fileInfo['mime'], $allowedMimes)) {
-        return '';
-    }
+    $extMap = [
+        'image/jpeg' => 'jpg',
+        'image/jpg'  => 'jpg',
+        'image/png'  => 'png',
+        'image/webp' => 'webp'
+    ];
+    $ext = $extMap[$fileInfo['mime']] ?? 'jpg';
 
-    // Maksimal 5 MB
-    if ($file['size'] > 5 * 1024 * 1024) {
-        return '';
-    }
-
-    $ext = pathinfo($file['name'], PATHINFO_EXTENSION);
-    if (empty($ext)) {
-        $ext = ($fileInfo['mime'] === 'image/png') ? 'png' : 'jpg';
-    }
-
-    $fileName = 'item_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . strtolower($ext);
+    $fileName = 'item_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
     $targetPath = $uploadDir . $fileName;
 
-    if (move_uploaded_file($file['tmp_name'], $targetPath)) {
-        return 'Backend/uploads/' . $fileName;
+    if (!move_uploaded_file($file['tmp_name'], $targetPath)) {
+        $cleanupAndFail('Gagal menyimpan foto ke server.');
     }
 
-    return '';
+    return 'Backend/uploads/' . $fileName;
 }
 
 /**
