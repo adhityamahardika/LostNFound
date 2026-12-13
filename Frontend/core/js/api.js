@@ -94,8 +94,29 @@
       register: function (payload) {
         return request('auth.php', {
           method: 'POST',
-          params: { action: 'register' },
+          params: { action: 'send_otp' },
           body: payload
+        });
+      },
+      sendOtp: function (payload) {
+        return request('auth.php', {
+          method: 'POST',
+          params: { action: 'send_otp' },
+          body: payload
+        });
+      },
+      resendOtp: function (email) {
+        return request('auth.php', {
+          method: 'POST',
+          params: { action: 'resend_otp' },
+          body: { email }
+        });
+      },
+      verifyOtp: function (email, otp) {
+        return request('auth.php', {
+          method: 'POST',
+          params: { action: 'verify_otp' },
+          body: { email, otp }
         });
       },
       logout: function () {

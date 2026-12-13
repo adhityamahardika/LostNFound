@@ -68,9 +68,10 @@ function formatUserPayload($row) {
         'name'       => $row['name'],
         'initials'   => $row['initials'] ?: 'US',
         'email'      => $row['email'],
-        'role'       => $row['role'] ?: 'Mahasiswa',
-        'accessRole' => $row['access_role'] ?: 'user',
-        'phone'      => $row['phone'] ?? ''
+        'role'          => $row['role'] ?: 'Mahasiswa',
+        'accessRole'    => $row['access_role'] ?: 'user',
+        'phone'         => $row['phone'] ?? '',
+        'emailVerified' => !empty($row['email_verified_at'])
     ];
 }
 

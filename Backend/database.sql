@@ -18,18 +18,34 @@ CREATE TABLE IF NOT EXISTS `users` (
     `role` VARCHAR(50) NOT NULL DEFAULT 'Mahasiswa',
     `access_role` ENUM('user', 'petugas', 'admin') NOT NULL DEFAULT 'user',
     `phone` VARCHAR(30) DEFAULT NULL,
+    `email_verified_at` TIMESTAMP NULL DEFAULT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Data Awal Pengguna (Password demo: admin123 / password123 / petugas123)
-INSERT IGNORE INTO `users` (`id`, `nim`, `name`, `initials`, `email`, `password_hash`, `role`, `access_role`, `phone`) VALUES
-(1, 'admin', 'Admin LostnFound', 'AD', 'admin@kampus.ac.id', '$2y$10$Iecx0e0bxazYuWh6NFFV..ttRsPxbKm73c63Bwu/uQgiPZPkezRTa', 'Administrator', 'admin', '-'),
-(2, '2408561089', 'Made Wirawan', 'MW', '2408561089@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0812-3456-7890'),
-(3, '2505551106', 'Detuy Mahardika', 'DM', 'deta@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0812-3456-7890'),
-(4, '2408561012', 'Rizky', 'RZ', 'rizky@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0813-2222-3333'),
-(5, '2408561034', 'Budi', 'BD', 'budi@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0814-4444-5555'),
-(6, 'satpam', 'Petugas Satpam', 'PS', 'satpam@kampus.ac.id', '$2y$10$0Kt7vzO5C6i58LEAUsu8cethOS.0aQLCvMb7GiTDjD45yjj0xjHAu', 'Petugas Pos Satpam', 'petugas', '0811-0000-1111');
+INSERT IGNORE INTO `users` (`id`, `nim`, `name`, `initials`, `email`, `password_hash`, `role`, `access_role`, `phone`, `email_verified_at`) VALUES
+(1, 'admin', 'Admin LostnFound', 'AD', 'admin@kampus.ac.id', '$2y$10$Iecx0e0bxazYuWh6NFFV..ttRsPxbKm73c63Bwu/uQgiPZPkezRTa', 'Administrator', 'admin', '-', NOW()),
+(2, '2408561089', 'Made Wirawan', 'MW', '2408561089@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0812-3456-7890', NOW()),
+(3, '2505551106', 'Detuy Mahardika', 'DM', 'deta@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0812-3456-7890', NOW()),
+(4, '2408561012', 'Rizky', 'RZ', 'rizky@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0813-2222-3333', NOW()),
+(5, '2408561034', 'Budi', 'BD', 'budi@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0814-4444-5555', NOW()),
+(6, 'satpam', 'Petugas Satpam', 'PS', 'satpam@kampus.ac.id', '$2y$10$0Kt7vzO5C6i58LEAUsu8cethOS.0aQLCvMb7GiTDjD45yjj0xjHAu', 'Petugas Pos Satpam', 'petugas', '0811-0000-1111', NOW());
+
+-- Tabel: email_otps (Registrasi tertunda sebelum OTP email kampus terverifikasi)
+CREATE TABLE IF NOT EXISTS `email_otps` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `email` VARCHAR(100) NOT NULL UNIQUE,
+    `name` VARCHAR(100) NOT NULL,
+    `password_hash` VARCHAR(255) NOT NULL,
+    `phone` VARCHAR(30) DEFAULT NULL,
+    `otp_hash` VARCHAR(255) NOT NULL,
+    `attempts` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `sent_count` SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+    `last_sent_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `expires_at` DATETIME NOT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Tabel: laporan
 CREATE TABLE IF NOT EXISTS `laporan` (

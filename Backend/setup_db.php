@@ -17,11 +17,14 @@ $dbName = 'lostnfound_db';
 
 echo "=== Setup Database LostnFound ===\n\n";
 
+$isConnected = false;
+
 try {
     // 1. Hubungkan ke MySQL server tanpa memilih database dulu
     $pdo = new PDO("mysql:host=$host;port=$port;charset=utf8mb4", $user, $pass, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION
     ]);
+    $isConnected = true;
     echo "[✓] Berhasil terhubung ke server MySQL ($host:$port).\n";
 
     // 2. Buat database jika belum ada
@@ -31,6 +34,22 @@ try {
     // 3. Gunakan database
     $pdo->exec("USE `$dbName`;");
 
+    // 3b. Migrasi kolom tabel lama SEBELUM mengeksekusi database.sql (agar INSERT IGNORE pada database.sql tidak gagal)
+    $usersTableExists = (bool)$pdo->query("SHOW TABLES LIKE 'users'")->fetch();
+    if ($usersTableExists) {
+        $verifiedCheck = $pdo->query("SHOW COLUMNS FROM `users` LIKE 'email_verified_at'");
+        if (!$verifiedCheck->fetch()) {
+            $pdo->exec("ALTER TABLE `users` ADD COLUMN `email_verified_at` TIMESTAMP NULL DEFAULT NULL AFTER `phone`");
+            $pdo->exec("UPDATE `users` SET `email_verified_at` = `created_at` WHERE `email_verified_at` IS NULL");
+        }
+        foreach (['prodi', 'fakultas'] as $legacyCol) {
+            $legacyCheck = $pdo->query("SHOW COLUMNS FROM `users` LIKE '$legacyCol'");
+            if ($legacyCheck->fetch()) {
+                $pdo->exec("ALTER TABLE `users` DROP COLUMN `$legacyCol`");
+            }
+        }
+    }
+
     // 4. Baca dan eksekusi skema dari file database.sql
     $sqlFile = __DIR__ . '/database.sql';
     if (!file_exists($sqlFile)) {
@@ -38,7 +57,6 @@ try {
     }
 
     $sqlContent = file_get_contents($sqlFile);
-    // Pisahkan query berdasarkan titik koma (agar dieksekusi satu per satu dengan aman)
     $pdo->exec($sqlContent);
 
     // Pastikan kolom attachment pada tabel messages tersedia untuk DB yang sudah terlanjur dibuat
@@ -47,15 +65,7 @@ try {
         $pdo->exec("ALTER TABLE `messages` ADD COLUMN `attachment` VARCHAR(255) DEFAULT NULL AFTER `message`");
     }
 
-    // Hapus kolom lama prodi & fakultas pada tabel users jika masih ada dari versi sebelumnya
-    foreach (['prodi', 'fakultas'] as $legacyCol) {
-        $legacyCheck = $pdo->query("SHOW COLUMNS FROM `users` LIKE '$legacyCol'");
-        if ($legacyCheck->fetch()) {
-            $pdo->exec("ALTER TABLE `users` DROP COLUMN `$legacyCol`");
-        }
-    }
-
-    echo "[✓] Tabel 'users', 'laporan', 'conversations', 'messages', dan data awal berhasil dibuat/diperbarui.\n";
+    echo "[✓] Tabel 'users', 'email_otps', 'laporan', 'conversations', 'messages', dan data awal berhasil dibuat/diperbarui.\n";
 
     // 5. Verifikasi isi tabel
     $stmtUsers = $pdo->query("SELECT COUNT(*) AS total FROM `users`");
@@ -76,7 +86,9 @@ try {
 
 } catch (PDOException $e) {
     echo "[!] Kesalahan PDO / MySQL: " . $e->getMessage() . "\n";
-    echo "Pastikan service MySQL di Laragon / XAMPP sudah dinyalakan (START).\n";
+    if (!$isConnected) {
+        echo "Pastikan service MySQL di Laragon / XAMPP sudah dinyalakan (START).\n";
+    }
 } catch (Exception $e) {
     echo "[!] Kesalahan: " . $e->getMessage() . "\n";
 }

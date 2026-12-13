@@ -187,7 +187,11 @@
 
     const acadEl = document.querySelector('.user-academic-line');
     if (acadEl) {
-      acadEl.innerHTML = `NIM / NIP <strong>${esc(user.nim || '-')}</strong>`;
+      if (user.nim) {
+        acadEl.innerHTML = `NIM / ID <strong>${esc(user.nim)}</strong>`;
+      } else {
+        acadEl.textContent = user.emailVerified ? 'Akun Email Kampus Terverifikasi' : 'Civitas Kampus';
+      }
     }
 
     const pills = document.querySelectorAll('.user-contacts-line .contact-pill');
@@ -209,7 +213,44 @@
     if (!paths.isLogin) return;
 
     const masukForm = document.querySelector('#content-masuk form');
-    const daftarForm = document.querySelector('#content-daftar form');
+    const daftarForm = document.getElementById('register-form') || document.querySelector('#content-daftar form');
+    const otpForm = document.getElementById('otp-verify-form');
+    const otpTargetEl = document.getElementById('otp-target-email');
+    const otpInputEl = document.getElementById('reg-otp');
+    const resendBtn = document.getElementById('btn-resend-otp');
+    const changeEmailBtn = document.getElementById('btn-change-reg-email');
+
+    let pendingEmail = '';
+    let resendTimerId = null;
+
+    function startResendCooldown(seconds) {
+      if (!resendBtn) return;
+      if (resendTimerId) {
+        clearInterval(resendTimerId);
+        resendTimerId = null;
+      }
+      let remaining = Math.max(0, Number(seconds) || 0);
+      function renderState() {
+        if (remaining <= 0) {
+          resendBtn.disabled = false;
+          resendBtn.textContent = 'Kirim Ulang OTP';
+          if (resendTimerId) {
+            clearInterval(resendTimerId);
+            resendTimerId = null;
+          }
+        } else {
+          resendBtn.disabled = true;
+          resendBtn.textContent = `Kirim Ulang OTP (${remaining}d)`;
+        }
+      }
+      renderState();
+      if (remaining > 0) {
+        resendTimerId = setInterval(function () {
+          remaining -= 1;
+          renderState();
+        }, 1000);
+      }
+    }
 
     if (masukForm) {
       masukForm.addEventListener('submit', async function (e) {
@@ -221,7 +262,7 @@
         const password = passInput ? passInput.value : '';
 
         if (!identifier || !password) {
-          showAuthFeedback(masukForm, 'NIM/Email dan kata sandi wajib diisi.', true);
+          showAuthFeedback(masukForm, 'Email kampus / ID dan kata sandi wajib diisi.', true);
           return;
         }
 
@@ -248,24 +289,18 @@
       daftarForm.addEventListener('submit', async function (e) {
         e.preventDefault();
         const namaVal = (document.getElementById('reg-nama')?.value || '').trim();
-        const nimVal = (document.getElementById('reg-nim')?.value || '').trim();
         const emailVal = (document.getElementById('reg-email')?.value || '').trim().toLowerCase();
         const passVal = document.getElementById('reg-pass')?.value || '';
         const phoneVal = (document.getElementById('reg-phone')?.value || '').trim();
         const submitBtn = daftarForm.querySelector('button[type="submit"]');
 
-        if (!namaVal || !nimVal || !emailVal || !passVal) {
-          showAuthFeedback(daftarForm, 'Semua kolom wajib diisi.', true);
+        if (!namaVal || !emailVal || !passVal) {
+          showAuthFeedback(daftarForm, 'Nama lengkap, email kampus, dan kata sandi wajib diisi.', true);
           return;
         }
 
-        if (!/^\d{8,18}$/.test(nimVal)) {
-          showAuthFeedback(daftarForm, 'NIM / NIP harus berupa 8–18 digit angka.', true);
-          return;
-        }
-
-        if (!/^[^\s@]+@(student\.kampus\.ac\.id|kampus\.ac\.id)$/i.test(emailVal)) {
-          showAuthFeedback(daftarForm, 'Gunakan email kampus yang valid (@student.kampus.ac.id atau @kampus.ac.id).', true);
+        if (!/^[^\s@]+@student\.unud\.ac\.id$/i.test(emailVal)) {
+          showAuthFeedback(daftarForm, 'Gunakan email kampus yang valid (@student.unud.ac.id).', true);
           return;
         }
 
@@ -276,26 +311,105 @@
 
         if (submitBtn) {
           submitBtn.disabled = true;
-          submitBtn.textContent = 'Mendaftar...';
+          submitBtn.textContent = 'Mengirim OTP...';
         }
 
         try {
-          const data = await api().auth.register({
+          const data = await api().auth.sendOtp({
             nama: namaVal,
-            nim: nimVal,
             email: emailVal,
             password: passVal,
             phone: phoneVal
           });
+          pendingEmail = data.email || emailVal;
+          if (otpForm) {
+            daftarForm.hidden = true;
+            otpForm.hidden = false;
+            if (otpTargetEl) otpTargetEl.textContent = pendingEmail;
+            if (otpInputEl) {
+              otpInputEl.value = '';
+              otpInputEl.focus();
+            }
+            showAuthFeedback(otpForm, data.message || `Kode OTP dikirim ke ${pendingEmail}.`, false);
+            startResendCooldown(data.cooldown || 60);
+          }
+        } catch (err) {
+          showAuthFeedback(daftarForm, err.message || 'Gagal mengirim OTP. Periksa konfigurasi SMTP atau koneksi backend.', true);
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Kirim Kode OTP';
+          }
+        }
+      });
+    }
+
+    if (otpForm) {
+      otpForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const otpVal = (otpInputEl ? otpInputEl.value : '').replace(/\s+/g, '');
+        const verifyBtn = otpForm.querySelector('button[type="submit"]');
+
+        if (!pendingEmail) {
+          showAuthFeedback(otpForm, 'Sesi email pendaftaran tidak ditemukan. Silakan isi ulang formulir daftar.', true);
+          return;
+        }
+
+        if (!/^\d{6}$/.test(otpVal)) {
+          showAuthFeedback(otpForm, 'Masukkan 6 digit angka kode OTP dari email kampusmu.', true);
+          return;
+        }
+
+        if (verifyBtn) {
+          verifyBtn.disabled = true;
+          verifyBtn.textContent = 'Memverifikasi...';
+        }
+
+        try {
+          const data = await api().auth.verifyOtp(pendingEmail, otpVal);
+          if (resendTimerId) {
+            clearInterval(resendTimerId);
+            resendTimerId = null;
+          }
           setUser(data.user);
           window.location.href = paths.profile;
         } catch (err) {
-          showAuthFeedback(daftarForm, err.message || 'Gagal mendaftar. Periksa koneksi ke server backend.', true);
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Daftar Sekarang';
+          showAuthFeedback(otpForm, err.message || 'Kode OTP tidak valid.', true);
+          if (verifyBtn) {
+            verifyBtn.disabled = false;
+            verifyBtn.textContent = 'Verifikasi & Aktifkan Akun';
           }
         }
+      });
+    }
+
+    if (resendBtn) {
+      resendBtn.addEventListener('click', async function () {
+        if (!pendingEmail || resendBtn.disabled) return;
+        resendBtn.disabled = true;
+        resendBtn.textContent = 'Mengirim ulang...';
+        try {
+          const data = await api().auth.resendOtp(pendingEmail);
+          showAuthFeedback(otpForm, data.message || `Kode OTP baru telah dikirim ke ${pendingEmail}.`, false);
+          startResendCooldown(data.cooldown || 60);
+        } catch (err) {
+          showAuthFeedback(otpForm, err.message || 'Gagal mengirim ulang OTP.', true);
+          const retryAfter = err && err.payload && err.payload.retryAfter ? err.payload.retryAfter : 0;
+          if (retryAfter > 0) {
+            startResendCooldown(retryAfter);
+          } else {
+            resendBtn.disabled = false;
+            resendBtn.textContent = 'Kirim Ulang OTP';
+          }
+        }
+      });
+    }
+
+    if (changeEmailBtn && daftarForm && otpForm) {
+      changeEmailBtn.addEventListener('click', function () {
+        otpForm.hidden = true;
+        daftarForm.hidden = false;
+        if (otpInputEl) otpInputEl.value = '';
       });
     }
   }
