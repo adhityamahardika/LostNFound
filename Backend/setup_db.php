@@ -42,7 +42,7 @@ try {
             $pdo->exec("ALTER TABLE `users` ADD COLUMN `email_verified_at` TIMESTAMP NULL DEFAULT NULL AFTER `phone`");
             $pdo->exec("UPDATE `users` SET `email_verified_at` = `created_at` WHERE `email_verified_at` IS NULL");
         }
-        foreach (['prodi', 'fakultas'] as $legacyCol) {
+        foreach (['nim', 'prodi', 'fakultas'] as $legacyCol) {
             $legacyCheck = $pdo->query("SHOW COLUMNS FROM `users` LIKE '$legacyCol'");
             if ($legacyCheck->fetch()) {
                 $pdo->exec("ALTER TABLE `users` DROP COLUMN `$legacyCol`");

@@ -187,11 +187,7 @@
 
     const acadEl = document.querySelector('.user-academic-line');
     if (acadEl) {
-      if (user.nim) {
-        acadEl.innerHTML = `NIM / ID <strong>${esc(user.nim)}</strong>`;
-      } else {
-        acadEl.textContent = user.emailVerified ? 'Akun Email Kampus Terverifikasi' : 'Civitas Kampus';
-      }
+      acadEl.textContent = user.emailVerified ? 'Akun Email Kampus Terverifikasi' : 'Civitas Kampus';
     }
 
     const pills = document.querySelectorAll('.user-contacts-line .contact-pill');
@@ -262,7 +258,7 @@
         const password = passInput ? passInput.value : '';
 
         if (!identifier || !password) {
-          showAuthFeedback(masukForm, 'Email kampus / ID dan kata sandi wajib diisi.', true);
+          showAuthFeedback(masukForm, 'Email kampus dan kata sandi wajib diisi.', true);
           return;
         }
 

@@ -192,24 +192,24 @@ function generateOtpCode() {
 }
 
 function handleLogin($pdo, $inputData) {
-    $identifier = trim($inputData['identifier'] ?? $inputData['email'] ?? $inputData['nim'] ?? '');
-    $password   = (string)($inputData['password'] ?? '');
+    $email    = strtolower(trim($inputData['identifier'] ?? $inputData['email'] ?? ''));
+    $password = (string)($inputData['password'] ?? '');
 
-    if ($identifier === '' || $password === '') {
-        sendAuthError(400, 'Email kampus / ID dan kata sandi wajib diisi.');
+    if ($email === '' || $password === '') {
+        sendAuthError(400, 'Email kampus dan kata sandi wajib diisi.');
     }
 
     try {
         $stmt = $pdo->prepare("
             SELECT * FROM `users`
-            WHERE LOWER(`email`) = LOWER(?) OR LOWER(`nim`) = LOWER(?)
+            WHERE LOWER(`email`) = LOWER(?)
             LIMIT 1
         ");
-        $stmt->execute([$identifier, $identifier]);
+        $stmt->execute([$email]);
         $row = $stmt->fetch();
 
         if (!$row || !password_verify($password, $row['password_hash'])) {
-            sendAuthError(401, 'Email kampus / ID atau kata sandi salah.');
+            sendAuthError(401, 'Email kampus atau kata sandi salah.');
         }
 
         initAuthSession();
@@ -444,8 +444,8 @@ function handleVerifyOtp($pdo, $inputData) {
 
         $initials = computeInitials($pending['name']);
         $insertUser = $pdo->prepare("
-            INSERT INTO `users` (`nim`, `name`, `initials`, `email`, `password_hash`, `role`, `access_role`, `phone`, `email_verified_at`)
-            VALUES (NULL, ?, ?, ?, ?, 'Mahasiswa', 'user', ?, NOW())
+            INSERT INTO `users` (`name`, `initials`, `email`, `password_hash`, `role`, `access_role`, `phone`, `email_verified_at`)
+            VALUES (?, ?, ?, ?, 'Mahasiswa', 'user', ?, NOW())
         ");
         $insertUser->execute([
             $pending['name'],

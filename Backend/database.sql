@@ -10,7 +10,6 @@ USE `lostnfound_db`;
 -- Tabel: users
 CREATE TABLE IF NOT EXISTS `users` (
     `id` INT AUTO_INCREMENT PRIMARY KEY,
-    `nim` VARCHAR(30) DEFAULT NULL UNIQUE,
     `name` VARCHAR(100) NOT NULL,
     `initials` VARCHAR(5) NOT NULL DEFAULT 'US',
     `email` VARCHAR(100) NOT NULL UNIQUE,
@@ -24,13 +23,13 @@ CREATE TABLE IF NOT EXISTS `users` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Data Awal Pengguna (Password demo: admin123 / password123 / petugas123)
-INSERT IGNORE INTO `users` (`id`, `nim`, `name`, `initials`, `email`, `password_hash`, `role`, `access_role`, `phone`, `email_verified_at`) VALUES
-(1, 'admin', 'Admin LostnFound', 'AD', 'admin@kampus.ac.id', '$2y$10$Iecx0e0bxazYuWh6NFFV..ttRsPxbKm73c63Bwu/uQgiPZPkezRTa', 'Administrator', 'admin', '-', NOW()),
-(2, '2408561089', 'Made Wirawan', 'MW', '2408561089@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0812-3456-7890', NOW()),
-(3, '2505551106', 'Detuy Mahardika', 'DM', 'deta@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0812-3456-7890', NOW()),
-(4, '2408561012', 'Rizky', 'RZ', 'rizky@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0813-2222-3333', NOW()),
-(5, '2408561034', 'Budi', 'BD', 'budi@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0814-4444-5555', NOW()),
-(6, 'satpam', 'Petugas Satpam', 'PS', 'satpam@kampus.ac.id', '$2y$10$0Kt7vzO5C6i58LEAUsu8cethOS.0aQLCvMb7GiTDjD45yjj0xjHAu', 'Petugas Pos Satpam', 'petugas', '0811-0000-1111', NOW());
+INSERT IGNORE INTO `users` (`id`, `name`, `initials`, `email`, `password_hash`, `role`, `access_role`, `phone`, `email_verified_at`) VALUES
+(1, 'Admin LostnFound', 'AD', 'admin@kampus.ac.id', '$2y$10$Iecx0e0bxazYuWh6NFFV..ttRsPxbKm73c63Bwu/uQgiPZPkezRTa', 'Administrator', 'admin', '-', NOW()),
+(2, 'Made Wirawan', 'MW', '2408561089@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0812-3456-7890', NOW()),
+(3, 'Detuy Mahardika', 'DM', 'deta@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0812-3456-7890', NOW()),
+(4, 'Rizky', 'RZ', 'rizky@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0813-2222-3333', NOW()),
+(5, 'Budi', 'BD', 'budi@student.kampus.ac.id', '$2y$10$O3mqyKrkIzSxgHttPiQ26eVLU.tbfNgCppp43/64LCYPDWVGBvvl6', 'Mahasiswa', 'user', '0814-4444-5555', NOW()),
+(6, 'Petugas Satpam', 'PS', 'satpam@kampus.ac.id', '$2y$10$0Kt7vzO5C6i58LEAUsu8cethOS.0aQLCvMb7GiTDjD45yjj0xjHAu', 'Petugas Pos Satpam', 'petugas', '0811-0000-1111', NOW());
 
 -- Tabel: email_otps (Registrasi tertunda sebelum OTP email kampus terverifikasi)
 CREATE TABLE IF NOT EXISTS `email_otps` (

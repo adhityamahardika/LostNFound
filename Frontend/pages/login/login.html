@@ -91,7 +91,7 @@
         </div>
 
         <div class="hero-footer-note">
-          Gunakan identitas NIM atau email akademik kampus untuk mengelola laporan dan riwayat klaimmu.
+          Gunakan email kampus terverifikasi untuk mengelola laporan dan riwayat klaimmu.
         </div>
       </section>
 
@@ -111,19 +111,19 @@
         <div class="auth-tab-content" id="content-masuk">
           <div class="auth-header">
             <h2>Masuk ke Akun</h2>
-            <p>Masukkan NIM atau Email Kampus yang telah terdaftar.</p>
+            <p>Masukkan Email Kampus yang telah terdaftar.</p>
           </div>
 
           <form action="../profile/profile.html" method="get">
             <div class="form-group">
-              <label for="login-id" class="form-label">NIM atau Email Kampus</label>
+              <label for="login-id" class="form-label">Email Kampus</label>
               <input 
                 type="text" 
                 id="login-id" 
                 name="identifier" 
                 class="form-control" 
-                placeholder="Contoh: 2408561089 atau nama@student.ac.id" 
-                value="2408561089"
+                placeholder="nama@student.unud.ac.id" 
+                autocomplete="username"
                 required
               >
             </div>
@@ -139,7 +139,7 @@
                 name="password" 
                 class="form-control" 
                 placeholder="Masukkan kata sandi akun"
-                value="password123"
+                autocomplete="current-password"
                 required
               >
             </div>
@@ -170,23 +170,18 @@
         <div class="auth-tab-content" id="content-daftar">
           <div class="auth-header">
             <h2>Daftar Akun Baru</h2>
-            <p>Lengkapi formulir untuk membuat akun civitas kampus.</p>
+            <p>Gunakan email kampus <strong>@student.unud.ac.id</strong> untuk menerima kode verifikasi OTP.</p>
           </div>
 
-          <form action="../profile/profile.html" method="get">
+          <form id="register-form" action="../profile/profile.html" method="get">
             <div class="form-group">
               <label for="reg-nama" class="form-label">Nama Lengkap</label>
               <input type="text" id="reg-nama" name="nama" class="form-control" placeholder="Contoh: Made Wirawan" required>
             </div>
 
             <div class="form-group" style="margin-top: 0.85rem;">
-              <label for="reg-nim" class="form-label">NIM / NIP</label>
-              <input type="text" id="reg-nim" name="nim" class="form-control" inputmode="numeric" maxlength="18" placeholder="8–18 digit angka (NIM / NIP)" required>
-            </div>
-
-            <div class="form-group" style="margin-top: 0.85rem;">
-              <label for="reg-email" class="form-label">Email Kampus (@student / @kampus.ac.id)</label>
-              <input type="email" id="reg-email" name="email" class="form-control" placeholder="nama@student.kampus.ac.id" required>
+              <label for="reg-email" class="form-label">Email Kampus (@student.unud.ac.id)</label>
+              <input type="email" id="reg-email" name="email" class="form-control" placeholder="nama@student.unud.ac.id" required>
             </div>
 
             <div class="form-group" style="margin-top: 0.85rem;">
@@ -207,8 +202,44 @@
             </div>
 
             <button type="submit" class="btn btn-primary btn-block" style="margin-top: 1.25rem;">
-              Daftar Sekarang
+              Kirim Kode OTP
             </button>
+          </form>
+
+          <form id="otp-verify-form" hidden>
+            <div class="otp-info-card">
+              <p>Kode OTP 6 digit telah dikirim ke:</p>
+              <strong id="otp-target-email">-</strong>
+              <small>Periksa folder Inbox atau Spam email kampusmu. Kode berlaku 10 menit.</small>
+            </div>
+
+            <div class="form-group" style="margin-top: 1rem;">
+              <label for="reg-otp" class="form-label">Kode OTP (6 Digit)</label>
+              <input
+                type="text"
+                id="reg-otp"
+                name="otp"
+                class="form-control otp-input-code"
+                inputmode="numeric"
+                maxlength="6"
+                autocomplete="one-time-code"
+                placeholder="000000"
+                required
+              >
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" style="margin-top: 1.1rem;">
+              Verifikasi & Aktifkan Akun
+            </button>
+
+            <div class="otp-actions-row">
+              <button type="button" id="btn-resend-otp" class="btn-link-action">
+                Kirim Ulang OTP
+              </button>
+              <button type="button" id="btn-change-reg-email" class="btn-link-muted">
+                Ubah Data / Email
+              </button>
+            </div>
           </form>
 
           <div class="guest-action" style="margin-top: 1.25rem;">

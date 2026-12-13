@@ -63,11 +63,10 @@ function getSessionUser() {
 function formatUserPayload($row) {
     if (!$row) return null;
     return [
-        'id'         => (int)$row['id'],
-        'nim'        => $row['nim'] ?? '',
-        'name'       => $row['name'],
-        'initials'   => $row['initials'] ?: 'US',
-        'email'      => $row['email'],
+        'id'            => (int)$row['id'],
+        'name'          => $row['name'],
+        'initials'      => $row['initials'] ?: 'US',
+        'email'         => $row['email'],
         'role'          => $row['role'] ?: 'Mahasiswa',
         'accessRole'    => $row['access_role'] ?: 'user',
         'phone'         => $row['phone'] ?? '',
