@@ -439,24 +439,44 @@
 /* ==========================================================================
    SKELETON SCREEN LOADING STYLES
    ========================================================================== */
-@keyframes skeleton-shimmer {
+@keyframes skeleton-sweep {
     0% {
-        background-position: -200% 0;
+        transform: translateX(-100%);
     }
     100% {
-        background-position: 200% 0;
+        transform: translateX(100%);
+    }
+}
+
+@keyframes skeleton-pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.68;
     }
 }
 
 .skeleton {
-    background: linear-gradient(90deg, #e4edf0 25%, #f4f8f9 50%, #e4edf0 75%) !important;
-    background-size: 200% 100% !important;
-    animation: skeleton-shimmer 1.5s infinite ease-in-out !important;
+    position: relative !important;
+    overflow: hidden !important;
+    background: #d5e2e7 !important;
+    animation: skeleton-pulse 1.5s infinite ease-in-out !important;
     color: transparent !important;
     border-color: transparent !important;
     user-select: none !important;
     pointer-events: none !important;
     box-shadow: none !important;
+}
+
+.skeleton::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.78) 50%, transparent 100%);
+    animation: skeleton-sweep 1.25s infinite ease-in-out;
+    pointer-events: none;
 }
 
 .main-image.skeleton {
@@ -468,9 +488,6 @@
 .thumbnail.skeleton {
     border: none !important;
     border-radius: 8px;
-    background: linear-gradient(90deg, #e4edf0 25%, #f4f8f9 50%, #e4edf0 75%) !important;
-    background-size: 200% 100% !important;
-    animation: skeleton-shimmer 1.5s infinite ease-in-out !important;
 }
 
 .skeleton-badge {
@@ -519,15 +536,31 @@
     border-radius: 6px;
 }
 
+.timeline-section.is-loading .dot {
+    background: #d5e2e7;
+    animation: skeleton-pulse 1.5s infinite ease-in-out;
+}
+
 .timeline-section.is-loading .timeline-step span {
+    position: relative;
+    overflow: hidden;
     display: inline-block;
     width: 64px;
     height: 12px;
     border-radius: 4px;
-    background: linear-gradient(90deg, #e4edf0 25%, #f4f8f9 50%, #e4edf0 75%);
-    background-size: 200% 100%;
-    animation: skeleton-shimmer 1.5s infinite ease-in-out;
+    background: #d5e2e7;
+    animation: skeleton-pulse 1.5s infinite ease-in-out;
     color: transparent;
+}
+
+.timeline-section.is-loading .timeline-step span::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.78) 50%, transparent 100%);
+    animation: skeleton-sweep 1.25s infinite ease-in-out;
+    pointer-events: none;
 }
 
 /* Lightbox Zoom Foto */

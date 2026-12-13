@@ -152,8 +152,19 @@
     const kodeLaporan = formatKodeLaporan(item.id, item.tanggal);
     const imgContainer = document.getElementById('klaim-img-container');
     if (imgContainer) {
+      imgContainer.classList.remove('lnf-skeleton');
       imgContainer.innerHTML = `<img src="${escapeHTML(item.img)}" alt="${escapeHTML(item.nama)}" style="width: 100%; height: 100%; object-fit: cover; display: block;">`;
     }
+
+    ['klaim-item-title', 'klaim-item-kategori', 'klaim-item-lokasi', 'klaim-item-tanggal', 'klaim-item-kode'].forEach(function (elId) {
+      const node = document.getElementById(elId);
+      if (node) {
+        node.classList.remove('lnf-skeleton', 'lnf-skel-line');
+        node.style.width = '';
+        node.style.minHeight = '';
+        node.style.borderRadius = '';
+      }
+    });
 
     document.getElementById('klaim-item-title').textContent = item.nama;
     document.getElementById('klaim-item-kategori').textContent = item.jenis;
@@ -162,6 +173,8 @@
     document.getElementById('klaim-item-kode').textContent = kodeLaporan;
 
     const statusBadge = document.getElementById('klaim-item-status');
+    statusBadge.style.minWidth = '';
+    statusBadge.style.display = '';
     statusBadge.textContent = item.status;
     statusBadge.className = `status-badge status-${item.status.toLowerCase()}`;
 

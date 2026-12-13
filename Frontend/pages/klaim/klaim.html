@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../../core/css/variables.css">
-  <link rel="stylesheet" href="../../core/css/base.css">
-  <link rel="stylesheet" href="../../core/css/components.css">
-  <link rel="stylesheet" href="../../core/css/navbar.css">
-  <link rel="stylesheet" href="../../core/css/status.css">
-  <link rel="stylesheet" href="klaim.css">
+  <link rel="stylesheet" href="../../core/css/variables.css?v=20261214">
+  <link rel="stylesheet" href="../../core/css/base.css?v=20261214">
+  <link rel="stylesheet" href="../../core/css/components.css?v=20261214">
+  <link rel="stylesheet" href="../../core/css/navbar.css?v=20261214">
+  <link rel="stylesheet" href="../../core/css/status.css?v=20261214">
+  <link rel="stylesheet" href="klaim.css?v=20261214">
 </head>
 <body>
 
@@ -47,30 +47,28 @@
 
         <!-- Kartu Ringkasan Barang -->
         <article class="item-summary">
-          <div class="item-summary__image" id="klaim-img-container" style="background: #f4fafa; overflow: hidden; position: relative;">
-            <div class="placeholder-image">Memuat foto...</div>
-          </div>
+          <div class="item-summary__image lnf-skeleton" id="klaim-img-container" style="overflow: hidden; position: relative;"></div>
           <div class="item-summary__content">
             <div class="item-summary__badges">
-              <span class="status-badge" id="klaim-item-status">Memuat...</span>
+              <span class="status-badge lnf-skeleton" id="klaim-item-status" style="min-width:80px;display:inline-block;">&nbsp;</span>
             </div>
-            <h2 class="item-summary__title" id="klaim-item-title">Memuat barang...</h2>
+            <h2 class="item-summary__title lnf-skeleton" id="klaim-item-title" style="min-height:24px;width:65%;border-radius:6px;">&nbsp;</h2>
             <dl class="item-summary__meta">
               <div class="meta-row">
                 <dt>Kategori</dt>
-                <dd id="klaim-item-kategori">-</dd>
+                <dd id="klaim-item-kategori" class="lnf-skeleton lnf-skel-line" style="width:110px;">&nbsp;</dd>
               </div>
               <div class="meta-row">
                 <dt id="meta-label-lokasi">Lokasi Ditemukan</dt>
-                <dd id="klaim-item-lokasi">-</dd>
+                <dd id="klaim-item-lokasi" class="lnf-skeleton lnf-skel-line" style="width:130px;">&nbsp;</dd>
               </div>
               <div class="meta-row">
                 <dt id="meta-label-tanggal">Tanggal Ditemukan</dt>
-                <dd id="klaim-item-tanggal">-</dd>
+                <dd id="klaim-item-tanggal" class="lnf-skeleton lnf-skel-line" style="width:140px;">&nbsp;</dd>
               </div>
               <div class="meta-row">
                 <dt>Kode Laporan</dt>
-                <dd id="klaim-item-kode">-</dd>
+                <dd id="klaim-item-kode" class="lnf-skeleton lnf-skel-line" style="width:120px;">&nbsp;</dd>
               </div>
             </dl>
           </div>

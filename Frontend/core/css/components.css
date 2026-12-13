@@ -63,18 +63,34 @@
 }
 
 /* Skeleton Loader for Cards */
-@keyframes card-skeleton-shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+@keyframes card-skeleton-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+@keyframes card-skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.68; }
 }
 
 .skeleton-shimmer {
-  background: linear-gradient(90deg, #e6eef1 25%, #f6fafb 50%, #e6eef1 75%) !important;
-  background-size: 200% 100% !important;
-  animation: card-skeleton-shimmer 1.5s infinite ease-in-out !important;
+  position: relative !important;
+  overflow: hidden !important;
+  background: #d5e2e7 !important;
+  animation: card-skeleton-pulse 1.5s infinite ease-in-out !important;
   border-color: transparent !important;
   color: transparent !important;
   user-select: none;
+  pointer-events: none;
+}
+
+.skeleton-shimmer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.78) 50%, transparent 100%);
+  animation: card-skeleton-sweep 1.25s infinite ease-in-out;
   pointer-events: none;
 }
 

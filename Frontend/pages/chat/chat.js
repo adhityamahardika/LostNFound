@@ -537,7 +537,17 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   (async function start() {
-    els.list.innerHTML = '<p class="conv-empty">Memuat percakapan...</p>';
+    els.list.innerHTML = Array.from({ length: 4 }).map(function () {
+      return `
+        <div class="conv-item" aria-hidden="true" style="pointer-events:none;">
+          <span class="lnf-skeleton lnf-skel-avatar"></span>
+          <span class="conv-body" style="gap:0.45rem;display:flex;flex-direction:column;">
+            <span class="lnf-skeleton lnf-skel-line" style="width:55%;height:15px;"></span>
+            <span class="lnf-skeleton lnf-skel-line" style="width:80%;height:12px;"></span>
+          </span>
+        </div>
+      `;
+    }).join('');
     const ok = await initSession();
     if (!ok) return;
 
