@@ -1,308 +1,222 @@
-// 1. Data Dummy (Fallback jika server backend belum berjalan)
-const dummyData = [
-    { id: 1, nama: "Dompet kulit", jenis: "Aksesoris", lokasi: "Kantin Utama", tanggal: "2026-09-27", status: "Hilang", img: "../../../assets/items/dompet.jpg" },
-    { id: 2, nama: "Kunci motor", jenis: "Kendaraan", lokasi: "Gedung B", tanggal: "2026-09-28", status: "Ditemukan", img: "../../../assets/items/kunci.jpg" },
-    { id: 3, nama: "Kartu Mahasiswa", jenis: "Dokumen", lokasi: "Perpustakaan", tanggal: "2026-09-28", status: "Ditemukan", img: "../../../assets/items/ktm.jpg" },
-    { id: 4, nama: "Botol minum hijau", jenis: "Aksesoris", lokasi: "Lab Komputer", tanggal: "2026-09-26", status: "Hilang", img: "../../../assets/items/tumbler.jpg" },
-    { id: 5, nama: "Tas ransel hitam", jenis: "Tas", lokasi: "Parkiran Timur", tanggal: "2026-09-25", status: "Ditemukan", img: "../../../assets/items/tas.jpg" },
-    { id: 6, nama: "Charger Laptop", jenis: "Elektronik", lokasi: "Aula", tanggal: "2026-09-24", status: "Dikembalikan", img: "../../../assets/items/charger.jpg" }
-];
+// ==============================================================================
+// Katalog Laporan Barang (Terhubung ke Backend MySQL via LostnFoundAPI)
+// ==============================================================================
+(function () {
+  'use strict';
 
-let laporanList = [...dummyData];
-let currentStatusFilter = 'Semua';
+  let laporanList = [];
+  let currentStatusFilter = 'Semua';
+  let lastFocused = null;
 
-// Helper Resolusi URL Gambar
-function resolveImgUrl(url) {
-    if (!url) return '../../../assets/nowrite.jpg';
-    if (url.startsWith('data:image') || url.startsWith('http://') || url.startsWith('https://')) {
-        return url;
-    }
-    if (url.startsWith('Backend/')) {
-        return '../../../../' + url;
-    }
-    if (url.startsWith('assets/')) {
-        return '../../../' + url;
-    }
-    return url;
-}
-
-// 2. Format Tanggal
-function formatDate(dateString) {
-    const options = { day: 'numeric', month: 'short', year: 'numeric' };
-    const [y, m, d] = dateString.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString('id-ID', options);
-}
-
-// 3. Render Kartu
-function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, ch => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    }[ch]));
-}
-
-function badgeClassOf(status) {
-    return escapeHTML(status.toLowerCase());
-}
-
-function renderCards(data) {
+  function showSkeletonCards() {
     const container = document.getElementById('card-container');
+    const summary = document.getElementById('summary-text');
+    if (summary) summary.textContent = 'Memuat daftar laporan...';
+    if (!container) return;
+
+    container.innerHTML = Array.from({ length: 6 }).map(function () {
+      return `
+        <div class="card" aria-hidden="true">
+          <div class="card-image skeleton-shimmer"></div>
+          <div class="card-content">
+            <span class="skeleton-shimmer skeleton-line--badge"></span>
+            <div class="skeleton-shimmer skeleton-line skeleton-line--title" style="margin-top: 4px;"></div>
+            <div class="skeleton-shimmer skeleton-line skeleton-line--meta"></div>
+            <div class="skeleton-shimmer" style="height: 38px; border-radius: 999px; margin-top: 0.75rem;"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderCards(data) {
+    const container = document.getElementById('card-container');
+    const { escapeHTML, formatDate } = window.LostnFoundUtils;
+    if (!container) return;
+
     container.innerHTML = '';
 
     if (data.length === 0) {
-        container.innerHTML = '<p class="empty-state">Tidak ada laporan yang cocok dengan filter.</p>';
+      container.innerHTML = '<p class="empty-state">Tidak ada laporan yang cocok dengan filter.</p>';
+    } else {
+      data.forEach(function (item) {
+        const badgeCls = escapeHTML(String(item.status || 'hilang').toLowerCase());
+        container.insertAdjacentHTML('beforeend', `
+          <div class="card">
+            <div class="card-image" aria-hidden="true">
+              <img src="${escapeHTML(item.img)}" alt="${escapeHTML(item.nama)}" loading="lazy">
+            </div>
+            <div class="card-content">
+              <span class="badge ${badgeCls}">${escapeHTML(item.status)}</span>
+              <h3 class="card-title">${escapeHTML(item.nama)}</h3>
+              <p class="card-info">${escapeHTML(item.lokasi)} · ${escapeHTML(formatDate(item.tanggal))}</p>
+              <button type="button" class="btn-detail" data-id="${escapeHTML(item.id)}">Lihat detail</button>
+            </div>
+          </div>
+        `);
+      });
     }
 
-    data.forEach(item => {
-        const isImgUrl = item.img && (item.img.includes('/') || item.img.includes('.'));
-        const imgMarkup = isImgUrl 
-            ? `<img src="${escapeHTML(item.img)}" alt="${escapeHTML(item.nama)}">` 
-            : escapeHTML(item.img);
+    const summary = document.getElementById('summary-text');
+    if (summary) {
+      summary.textContent = `Menampilkan ${data.length} dari ${laporanList.length} laporan`;
+    }
+  }
 
-        container.insertAdjacentHTML('beforeend', `
-            <div class="card">
-                <div class="card-image" aria-hidden="true">${imgMarkup}</div>
-                <div class="card-content">
-                    <span class="badge ${badgeClassOf(item.status)}">${escapeHTML(item.status)}</span>
-                    <h3 class="card-title">${escapeHTML(item.nama)}</h3>
-                    <p class="card-info">${escapeHTML(item.lokasi)} · ${formatDate(item.tanggal)}</p>
-                    <button type="button" class="btn-detail" data-id="${escapeHTML(item.id)}">Lihat detail</button>
-                </div>
-            </div>
-        `);
-    });
-
-    document.getElementById('summary-text').textContent =
-        `Menampilkan ${data.length} dari ${laporanList.length} laporan`;
-}
-
-// 4. Filter
-function filterByStatus(status, btnElement) {
-    document.querySelectorAll('.status-btn').forEach(btn => {
-        const active = btn === btnElement;
-        btn.classList.toggle('active', active);
-        btn.setAttribute('aria-pressed', String(active));
+  function filterByStatus(status, btnElement) {
+    document.querySelectorAll('.status-btn').forEach(function (btn) {
+      const active = btn === btnElement;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
     });
     currentStatusFilter = status;
     executeFilters();
-}
+  }
 
-function executeFilters() {
+  function executeFilters() {
+    const queryEl = document.getElementById('filter-q');
+    const q = queryEl ? queryEl.value.trim().toLowerCase() : '';
     const filterJenis = document.getElementById('filter-jenis').value;
     const filterLokasi = document.getElementById('filter-lokasi').value;
     const startDate = document.getElementById('filter-start-date').value;
     const endDate = document.getElementById('filter-end-date').value;
 
     if (startDate && endDate && startDate > endDate) {
-        document.getElementById('summary-text').textContent =
-            'Tanggal "Dari" tidak boleh setelah tanggal "Sampai".';
-        return;
+      document.getElementById('summary-text').textContent =
+        'Tanggal "Dari" tidak boleh setelah tanggal "Sampai".';
+      return;
     }
 
-    const filtered = laporanList.filter(item => {
-        const matchStatus = (currentStatusFilter === 'Semua') || (item.status === currentStatusFilter);
-        const matchJenis = (filterJenis === 'Semua') || (item.jenis === filterJenis);
-        const matchLokasi = (filterLokasi === 'Semua') || item.lokasi.includes(filterLokasi);
-        const matchStart = !startDate || item.tanggal >= startDate;
-        const matchEnd = !endDate || item.tanggal <= endDate;
-        return matchStatus && matchJenis && matchLokasi && matchStart && matchEnd;
+    const filtered = laporanList.filter(function (item) {
+      const matchStatus = (currentStatusFilter === 'Semua') || (item.status === currentStatusFilter);
+      const matchJenis = (filterJenis === 'Semua') || (item.jenis === filterJenis);
+      const matchLokasi = (filterLokasi === 'Semua') || String(item.lokasi || '').includes(filterLokasi);
+      const matchStart = !startDate || item.tanggal >= startDate;
+      const matchEnd = !endDate || item.tanggal <= endDate;
+      const matchQuery = !q ||
+        String(item.nama || '').toLowerCase().includes(q) ||
+        String(item.deskripsi || '').toLowerCase().includes(q) ||
+        String(item.lokasi || '').toLowerCase().includes(q);
+      return matchStatus && matchJenis && matchLokasi && matchStart && matchEnd && matchQuery;
     });
 
     renderCards(filtered);
-}
+  }
 
-function resetFilters() {
+  function resetFilters() {
+    const queryEl = document.getElementById('filter-q');
+    if (queryEl) queryEl.value = '';
     document.getElementById('filter-jenis').value = 'Semua';
     document.getElementById('filter-lokasi').value = 'Semua';
     document.getElementById('filter-start-date').value = '';
     document.getElementById('filter-end-date').value = '';
     filterByStatus('Semua', document.querySelector('.status-btn'));
-}
+  }
 
-// ================= MODAL =================
-let lastFocused = null;
-
-function openModal(idBarang) {
-    const barang = laporanList.find(item => String(item.id) === String(idBarang));
-    if (!barang) return;
-
-    let user = null;
-    try {
-        user = JSON.parse(localStorage.getItem('lostnfound_demo_user') || 'null');
-    } catch (_) {}
-
-    const isAdmin = Boolean(user && user.accessRole === 'admin');
-    const isOwner = Boolean(user && barang.pelapor_email && user.email &&
-                    user.email.toLowerCase() === barang.pelapor_email.toLowerCase());
-    const canDelete = isAdmin || isOwner;
-
-    const isImgUrl = barang.img && (barang.img.includes('/') || barang.img.includes('.'));
-    const imgMarkup = isImgUrl
-        ? `<img src="${escapeHTML(barang.img)}" alt="${escapeHTML(barang.nama)}" style="width:100%;height:100%;object-fit:cover;border-radius:12px;">`
-        : escapeHTML(barang.img);
-
-    const deleteBtnMarkup = canDelete
-        ? `<button type="button" id="modal-delete" style="background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px;">Hapus Laporan</button>`
-        : '';
-
-    document.getElementById('modal-body').innerHTML = `
-        <div class="modal-detail-flex">
-            <div class="modal-gallery" aria-hidden="true">${imgMarkup}</div>
-            <div class="modal-info">
-                <span class="badge ${badgeClassOf(barang.status)}">${escapeHTML(barang.status)}</span>
-                <h2 id="modal-title">${escapeHTML(barang.nama)}</h2>
-                <p><strong>Jenis:</strong> ${escapeHTML(barang.jenis)}</p>
-                <p><strong>Lokasi:</strong> ${escapeHTML(barang.lokasi)}</p>
-                <p><strong>Tanggal:</strong> ${formatDate(barang.tanggal)}</p>
-                <div class="claim-hint">
-                    <strong>Ini barangmu?</strong><br>
-                    Siapkan ciri-ciri khusus sebelum melakukan klaim.
-                </div>
-                <div style="display:flex;gap:8px;margin-top:16px;">
-                    <button type="button" class="btn-kembali" id="modal-back">Kembali</button>
-                    ${deleteBtnMarkup}
-                </div>
-            </div>
-        </div>
-    `;
-    document.getElementById('modal-back').addEventListener('click', closeModal);
-
-    const btnHapusModal = document.getElementById('modal-delete');
-    if (btnHapusModal) {
-        btnHapusModal.addEventListener('click', async () => {
-            const confirmDel = confirm(`Apakah Anda yakin ingin menghapus laporan "${barang.nama}"?\nData akan dihapus permanen dari database.`);
-            if (!confirmDel) return;
-
-            btnHapusModal.disabled = true;
-            btnHapusModal.textContent = 'Menghapus...';
-
-            try {
-                const queryParams = new URLSearchParams({
-                    id: barang.id,
-                    user_email: (user && user.email) ? user.email : '',
-                    user_role: (user && user.accessRole) ? user.accessRole : 'user'
-                });
-                const res = await fetch(`../../../../Backend/api/laporan.php?${queryParams.toString()}`, {
-                    method: 'DELETE',
-                    credentials: 'include'
-                });
-                const result = await res.json().catch(() => null);
-
-                if (!res.ok || (result && !result.success)) {
-                    alert((result && result.message) ? result.message : 'Gagal menghapus laporan: Akses tidak diizinkan.');
-                    btnHapusModal.disabled = false;
-                    btnHapusModal.textContent = 'Hapus Laporan';
-                    return;
-                }
-            } catch (_) {}
-
-            // Bersihkan juga dari cache localStorage jika ada
-            try {
-                const local = JSON.parse(localStorage.getItem('dataBarang')) || [];
-                const updated = local.filter(x => String(x.id) !== String(barang.id));
-                localStorage.setItem('dataBarang', JSON.stringify(updated));
-            } catch (_) {}
-
-            closeModal();
-            loadLaporanData();
-        });
-    }
-
-    lastFocused = document.activeElement;
-    document.getElementById('detail-modal').hidden = false;
-    document.body.style.overflow = 'hidden';
-    document.getElementById('modal-close').focus();
-}
-
-function closeModal() {
-    document.getElementById('detail-modal').hidden = true;
+  function closeModal() {
+    const modal = document.getElementById('detail-modal');
+    if (modal) modal.hidden = true;
     document.body.style.overflow = '';
     if (lastFocused) lastFocused.focus();
-}
+  }
 
-// 5. Muat Data dari Backend API (MySQL via PHP)
-async function loadLaporanData() {
+  async function loadLaporanData() {
+    showSkeletonCards();
+    const { resolveImgUrl } = window.LostnFoundUtils;
+
     try {
-        const res = await fetch('../../../../Backend/api/laporan.php', { credentials: 'include' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const result = await res.json();
-        if (result.success && Array.isArray(result.data) && result.data.length > 0) {
-            laporanList = result.data.map(item => ({
-                id: item.id,
-                nama: item.nama || item.nama_barang,
-                jenis: item.jenis || item.jenis_barang,
-                lokasi: item.lokasi,
-                tanggal: item.tanggal,
-                status: item.status,
-                img: resolveImgUrl(item.foto || item.img),
-                deskripsi: item.deskripsi || '',
-                pelapor_email: item.pelapor_email || '',
-                pelapor_name: item.pelapor_name || 'Civitas Kampus'
-            }));
-            executeFilters();
-            return;
-        }
+      const result = await window.LostnFoundAPI.laporan.list();
+      const rows = Array.isArray(result.data) ? result.data : [];
+      laporanList = rows.map(function (item) {
+        return {
+          id: item.id,
+          nama: item.nama || item.nama_barang,
+          jenis: item.jenis || item.jenis_barang,
+          lokasi: item.lokasi,
+          tanggal: item.tanggal,
+          status: item.status,
+          img: resolveImgUrl(item.foto || item.img),
+          deskripsi: item.deskripsi || '',
+          pelapor_email: item.pelapor_email || '',
+          pelapor_name: item.pelapor_name || 'Civitas Kampus'
+        };
+      });
+      executeFilters();
     } catch (err) {
-        console.warn('Backend MySQL/PHP belum aktif, menggunakan fallback data lokal:', err);
+      const container = document.getElementById('card-container');
+      const summary = document.getElementById('summary-text');
+      const { escapeHTML } = window.LostnFoundUtils;
+      if (summary) summary.textContent = 'Gagal memuat data laporan.';
+      if (container) {
+        container.innerHTML = `
+          <div class="empty-state" style="grid-column: 1 / -1; text-align: center; padding: 2rem;">
+            <p style="margin-bottom: 1rem;">${escapeHTML(err.message || 'Tidak dapat terhubung ke server backend.')}</p>
+            <button type="button" class="btn-terapkan" id="btn-retry-katalog">Coba Lagi</button>
+          </div>
+        `;
+        const retry = document.getElementById('btn-retry-katalog');
+        if (retry) retry.addEventListener('click', loadLaporanData);
+      }
     }
+  }
 
-    // Fallback data: gabungan dummyData + dataBarang di localStorage
-    laporanList = [...dummyData];
-    try {
-        const local = JSON.parse(localStorage.getItem('dataBarang')) || [];
-        if (Array.isArray(local) && local.length > 0) {
-            local.forEach(item => {
-                laporanList.unshift({
-                    id: item.id,
-                    nama: item.namaBarang || item.nama,
-                    jenis: item.jenis || item.jenis_barang,
-                    lokasi: item.lokasi,
-                    tanggal: item.tanggal,
-                    status: item.status || (item.tipe === 'Ditemukan' ? 'Ditemukan' : 'Hilang'),
-                    img: resolveImgUrl(item.foto || item.img),
-                    deskripsi: item.deskripsi || ''
-                });
-            });
-        }
-    } catch (_) {}
-    executeFilters();
-}
-
-// 6. Init
-document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('btn-terapkan').addEventListener('click', executeFilters);
     document.getElementById('btn-reset').addEventListener('click', resetFilters);
-    document.querySelectorAll('.status-btn').forEach(btn =>
-        btn.addEventListener('click', () => filterByStatus(btn.dataset.status, btn)));
 
-    document.getElementById('card-container').addEventListener('click', e => {
-        const btn = e.target.closest('.btn-detail');
-        if (btn) {
-            window.location.href = `../detail_barang/detail_barang.html?id=${btn.dataset.id}`;
+    const queryEl = document.getElementById('filter-q');
+    if (queryEl) {
+      queryEl.addEventListener('input', executeFilters);
+      queryEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          executeFilters();
         }
+      });
+    }
+
+    document.querySelectorAll('.status-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () { filterByStatus(btn.dataset.status, btn); });
+    });
+
+    document.getElementById('card-container').addEventListener('click', function (e) {
+      const btn = e.target.closest('.btn-detail');
+      if (btn) {
+        window.location.href = `../detail_barang/detail_barang.html?id=${encodeURIComponent(btn.dataset.id)}`;
+      }
     });
 
     const modal = document.getElementById('detail-modal');
-    document.getElementById('modal-close').addEventListener('click', closeModal);
-    modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
-    document.addEventListener('keydown', e => {
+    if (modal) {
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+      document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && !modal.hidden) closeModal();
-    });
+      });
+    }
 
-    // Baca parameter dari search hero di beranda
     const params = new URLSearchParams(window.location.search);
     const jenisDariHero = params.get('jenis');
     const lokasiDariHero = params.get('lokasi');
+    const qDariUrl = params.get('q');
 
     if (jenisDariHero) {
-        const selectJenis = document.getElementById('filter-jenis');
-        const matchingOption = Array.from(selectJenis.options).find(o => o.value === jenisDariHero);
-        if (matchingOption) selectJenis.value = jenisDariHero;
+      const selectJenis = document.getElementById('filter-jenis');
+      if (Array.from(selectJenis.options).some(function (o) { return o.value === jenisDariHero; })) {
+        selectJenis.value = jenisDariHero;
+      }
     }
     if (lokasiDariHero) {
-        const selectLokasi = document.getElementById('filter-lokasi');
-        const matchingOption = Array.from(selectLokasi.options).find(o => o.value === lokasiDariHero);
-        if (matchingOption) selectLokasi.value = lokasiDariHero;
+      const selectLokasi = document.getElementById('filter-lokasi');
+      if (Array.from(selectLokasi.options).some(function (o) { return o.value === lokasiDariHero; })) {
+        selectLokasi.value = lokasiDariHero;
+      }
+    }
+    if (qDariUrl && queryEl) {
+      queryEl.value = qDariUrl;
     }
 
     loadLaporanData();
-});
+    window.addEventListener('lostnfound:modal-closed', loadLaporanData);
+  });
+})();

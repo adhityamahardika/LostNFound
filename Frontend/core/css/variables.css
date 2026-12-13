@@ -1,6 +1,8 @@
-/* ===== CSS VARIABLES - Design System ===== */
+/* ==========================================================================
+   LostnFound - Core Design Tokens (Single Source of Truth)
+   ========================================================================== */
 :root {
-  /* Colors */
+  /* === Base & Catalog Palette === */
   --bg: #f2f6f7;
   --surface: #ffffff;
   --ink: #2C3E50;
@@ -10,20 +12,76 @@
   --accent: #ffc93c;
   --line: #d5e0e4;
   --hero-bg: #C8E6E6;
-  
-  /* Status colors */
+
+  /* Status colors (Catalog & Detail) */
   --hilang: #E74C3C;
   --ditemukan: #2C3E50;
   --kembali: #4b5b73;
-  
-  /* Spacing & Layout */
+
+  /* === Brand & App Palette (Auth / Profile / Chat / Admin / Navbar) === */
+  --brand-navy: #202050;
+  --brand-navy-dark: #1a1a40;
+  --brand-teal: #286890;
+  --brand-teal-hover: #1e5070;
+  --brand-teal-subtle: rgba(40, 104, 144, 0.10);
+  --brand-mint: #b8e0e0;
+  --brand-mint-subtle: rgba(184, 224, 224, 0.35);
+  --brand-hero-bg: #e0f0f0;
+  --brand-ice-light: #f4fafa;
+  --brand-white: #ffffff;
+
+  /* Aliases */
+  --brand-ocean: var(--brand-teal);
+  --brand-ocean-hover: var(--brand-teal-hover);
+  --brand-aqua: var(--brand-mint);
+
+  /* Neutrals & Surfaces */
+  --bg-app: #f8f8f8;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #e0f0f0;
+  --border-subtle: #d0e4e8;
+  --border-strong: #a8c8d0;
+  --text-main: #202050;
+  --text-muted: #596780;
+  --text-on-dark: #ffffff;
+
+  /* Status Tokens */
+  --status-hilang-text: #c0392b;
+  --status-hilang-bg: #fdeeed;
+  --status-hilang-border: #f8cfcb;
+
+  --status-ditemukan-text: #1d7c58;
+  --status-ditemukan-bg: #e6f7ef;
+  --status-ditemukan-border: #bfe7d4;
+
+  --status-kembali-text: #29738e;
+  --status-kembali-bg: #e2f1f3;
+  --status-kembali-border: #bce2e2;
+
+  --status-klaim-text: #966909;
+  --status-klaim-bg: #fef7e6;
+  --status-klaim-border: #fae4b5;
+
+  /* Spacing & Radii */
   --radius: 14px;
   --gap: 1.25rem;
-  
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+
   /* Typography */
   --font-head: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
-  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  
+  --font-heading: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* Shadows & Transitions */
+  --shadow-sm: 0 1px 3px rgba(30, 37, 66, 0.05);
+  --shadow-md: 0 6px 18px rgba(30, 37, 66, 0.08);
+  --shadow-lg: 0 12px 30px rgba(30, 37, 66, 0.1);
+  --transition-fast: 0.16s ease-out;
+  --transition-normal: 0.24s ease-out;
+
   box-sizing: border-box;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);

@@ -1,37 +1,8 @@
 // ==============================================================================
-// Profile Page Manager
-// Memuat laporan & klaim khusus milik pengguna yang sedang login dari MySQL API.
+// Profile Page Manager (Murni terhubung ke Backend MySQL via LostnFoundAPI)
 // ==============================================================================
 (function () {
-  const STORAGE_USER_KEY = 'lostnfound_demo_user';
-  const STORAGE_CLAIMS_KEY = 'lostnfound_user_claims_v1';
-  const API_AUTH = '../../../Backend/api/auth.php';
-  const API_LAPORAN = '../../../Backend/api/laporan.php';
-  const API_STATUS = '../../../Backend/api/update_status.php';
-  const API_CHAT = '../../../Backend/api/chat.php';
-
-  function esc(val) {
-    return String(val ?? '').replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-
-  function formatDate(dateStr) {
-    if (!dateStr) return '-';
-    const parts = String(dateStr).split('-');
-    if (parts.length !== 3) return dateStr;
-    const [y, m, d] = parts.map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric'
-    });
-  }
-
-  function formatKode(item) {
-    const tgl = (item.tanggal || '2026-10-01').replace(/-/g, '');
-    return `LF-${tgl}-${String(item.id).padStart(3, '0')}`;
-  }
+  'use strict';
 
   function statusBadgeInfo(status) {
     const s = String(status || 'Hilang').toLowerCase();
@@ -41,7 +12,15 @@
     return { cls: 'badge-hilang', label: 'Hilang (Aktif Dicari)' };
   }
 
+  function claimBadgeInfo(convStatus) {
+    const s = String(convStatus || 'Menunggu');
+    if (s === 'Selesai') return { cls: 'badge-kembali', label: 'Selesai Dikembalikan' };
+    if (s === 'Terverifikasi') return { cls: 'badge-ditemukan', label: 'Klaim Disetujui' };
+    return { cls: 'badge-klaim', label: 'Menunggu Verifikasi Penemu' };
+  }
+
   function buildStepper(status) {
+    const { escapeHTML } = window.LostnFoundUtils;
     const s = String(status || 'Hilang').toLowerCase();
     const isReturned = s === 'dikembalikan';
     const isClaimed = s === 'diklaim';
@@ -61,152 +40,40 @@
         ${steps.map(function (label, idx) {
           const stepNum = idx + 1;
           if (isReturned || stepNum < activeStep) {
-            return `<div class="step-node completed"><span class="step-marker">✓</span><span>${esc(label)}</span></div>`;
+            return `<div class="step-node completed"><span class="step-marker">✓</span><span>${escapeHTML(label)}</span></div>`;
           }
           if (stepNum === activeStep) {
-            return `<div class="step-node current"><span class="step-marker">${stepNum}</span><span>${esc(label)}</span></div>`;
+            return `<div class="step-node current"><span class="step-marker">${stepNum}</span><span>${escapeHTML(label)}</span></div>`;
           }
-          return `<div class="step-node"><span class="step-marker">${stepNum}</span><span>${esc(label)}</span></div>`;
+          return `<div class="step-node"><span class="step-marker">${stepNum}</span><span>${escapeHTML(label)}</span></div>`;
         }).join('')}
       </div>
     `;
   }
 
-  function resolveThumbUrl(foto) {
-    if (!foto) return '../../assets/nowrite.jpg';
-    if (foto.startsWith('data:image') || foto.startsWith('http://') || foto.startsWith('https://')) {
-      return foto;
-    }
-    if (foto.startsWith('Backend/')) return '../../../' + foto;
-    if (foto.startsWith('assets/')) return '../../' + foto;
-    return foto;
-  }
-
-  async function resolveCurrentUser() {
-    try {
-      const res = await fetch(API_AUTH + '?action=me', { credentials: 'include' });
-      const contentType = res.headers.get('content-type') || '';
-      if (res.ok && contentType.includes('application/json')) {
-        const data = await res.json();
-        if (data.authenticated && data.user) {
-          return data.user;
-        }
-        return null;
-      }
-    } catch (_) {
-      // Backend offline -> fallback ke localStorage
-    }
-
-    try {
-      return JSON.parse(localStorage.getItem(STORAGE_USER_KEY) || 'null');
-    } catch (_) {
-      return null;
-    }
-  }
-
-  async function fetchUserReports(email) {
-    if (!email) return [];
-
-    // 1. Ambil dari MySQL via API dengan filter pelapor_email
-    try {
-      const url = `${API_LAPORAN}?pelapor_email=${encodeURIComponent(email)}`;
-      const res = await fetch(url, { credentials: 'include' });
-      const contentType = res.headers.get('content-type') || '';
-      if (res.ok && contentType.includes('application/json')) {
-        const result = await res.json();
-        if (result && result.success && Array.isArray(result.data)) {
-          return result.data;
-        }
-      }
-    } catch (err) {
-      console.warn('Gagal mengambil laporan user dari backend, mencoba cache lokal:', err);
-    }
-
-    // 2. Fallback offline: filter dataBarang di localStorage berdasarkan pelapor_email
-    try {
-      const local = JSON.parse(localStorage.getItem('dataBarang')) || [];
-      return local
-        .filter(function (item) {
-          return item.pelapor_email && item.pelapor_email.toLowerCase() === email.toLowerCase();
-        })
-        .map(function (item) {
-          return {
-            id: item.id,
-            tipe: item.tipe || 'Hilang',
-            nama: item.namaBarang || item.nama,
-            jenis: item.jenis || item.jenis_barang || 'Lainnya',
-            tanggal: item.tanggal,
-            lokasi: item.lokasi,
-            penitipan: item.penitipan || '',
-            deskripsi: item.deskripsi || '',
-            ciri_rahasia: item.ciriRahasia || item.ciri_rahasia || '',
-            foto: item.foto || '',
-            status: item.status || (item.tipe === 'Ditemukan' ? 'Ditemukan' : 'Hilang'),
-            pelapor_email: item.pelapor_email
-          };
-        });
-    } catch (_) {
-      return [];
-    }
-  }
-
-  function loadUserClaims(email) {
-    if (!email) return [];
-    const results = [];
-    const seen = new Set();
-
-    try {
-      const list = JSON.parse(localStorage.getItem(STORAGE_CLAIMS_KEY) || '[]');
-      if (Array.isArray(list)) {
-        list.forEach(function (c) {
-          if (c && c.pengklaimEmail && c.pengklaimEmail.toLowerCase() === email.toLowerCase()) {
-            const key = String(c.idBarang || c.kodeLaporan);
-            if (!seen.has(key)) {
-              seen.add(key);
-              results.push(c);
-            }
-          }
-        });
-      }
-    } catch (_) {}
-
-    try {
-      const latest = JSON.parse(localStorage.getItem('klaim_terbaru') || 'null');
-      if (latest && latest.pengklaimEmail && latest.pengklaimEmail.toLowerCase() === email.toLowerCase()) {
-        const key = String(latest.idBarang || latest.kodeLaporan);
-        if (!seen.has(key)) {
-          results.unshift(latest);
-        }
-      }
-    } catch (_) {}
-
-    return results;
-  }
-
-  function updateStats(reports, claims) {
+  function updateStats(reports, myClaims) {
     const hilangAktif = reports.filter(function (r) { return r.status === 'Hilang'; }).length;
     const temuanCount = reports.filter(function (r) { return r.tipe === 'Ditemukan' || r.status === 'Ditemukan'; }).length;
     const kembaliCount = reports.filter(function (r) { return r.status === 'Dikembalikan'; }).length;
-    const klaimCount = claims.length;
+    const klaimCount = myClaims.length;
 
-    const elHilang = document.getElementById('stat-hilang');
-    const elDitemukan = document.getElementById('stat-ditemukan');
-    const elKembali = document.getElementById('stat-kembali');
-    const elKlaim = document.getElementById('stat-klaim');
-    const badgeLap = document.getElementById('badge-count-laporan');
-    const badgeKlaim = document.getElementById('badge-count-klaim');
-
-    if (elHilang) elHilang.textContent = String(hilangAktif);
-    if (elDitemukan) elDitemukan.textContent = String(temuanCount);
-    if (elKembali) elKembali.textContent = String(kembaliCount);
-    if (elKlaim) elKlaim.textContent = String(klaimCount);
-    if (badgeLap) badgeLap.textContent = String(reports.length);
-    if (badgeKlaim) badgeKlaim.textContent = String(klaimCount);
+    const set = function (id, val) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(val);
+    };
+    set('stat-hilang', hilangAktif);
+    set('stat-ditemukan', temuanCount);
+    set('stat-kembali', kembaliCount);
+    set('stat-klaim', klaimCount);
+    set('badge-count-laporan', reports.length);
+    set('badge-count-klaim', klaimCount);
   }
 
   function renderReports(reports, chatCountsByLaporan) {
     const container = document.getElementById('profile-laporan-list');
     if (!container) return;
+
+    const { escapeHTML, formatDate, formatKodeLaporan, resolveImgUrl } = window.LostnFoundUtils;
 
     if (!reports.length) {
       container.innerHTML = `
@@ -223,8 +90,8 @@
 
     container.innerHTML = reports.map(function (item) {
       const badge = statusBadgeInfo(item.status);
-      const kode = formatKode(item);
-      const thumb = resolveThumbUrl(item.foto || item.img);
+      const kode = formatKodeLaporan(item.id, item.tanggal);
+      const thumb = resolveImgUrl(item.foto || item.img);
       const isReturned = String(item.status || '').toLowerCase() === 'dikembalikan';
       const chatCount = (chatCountsByLaporan && chatCountsByLaporan[item.id]) || 0;
 
@@ -236,7 +103,7 @@
           </svg>
           <div>
             <strong>Ciri Rahasia Tercatat:</strong>
-            ${esc(item.ciri_rahasia)}
+            ${escapeHTML(item.ciri_rahasia)}
           </div>
         </div>
       ` : '';
@@ -246,28 +113,28 @@
         : '';
 
       const actionStatusBtn = !isReturned
-        ? `<button type="button" class="btn btn-outline btn-sm" data-action="mark-returned" data-id="${esc(item.id)}">Tandai Dikembalikan</button>`
+        ? `<button type="button" class="btn btn-outline btn-sm" data-action="mark-returned" data-id="${escapeHTML(item.id)}">Tandai Dikembalikan</button>`
         : '';
 
       return `
-        <article class="item-report-card" data-report-id="${esc(item.id)}">
+        <article class="item-report-card" data-report-id="${escapeHTML(item.id)}">
           <div class="card-top-row">
             <div class="card-main-meta">
               <div class="item-category-icon" style="overflow: hidden; padding: 0;">
-                <img src="${esc(thumb)}" alt="${esc(item.nama)}" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                <img src="${escapeHTML(thumb)}" alt="${escapeHTML(item.nama)}" style="width: 100%; height: 100%; object-fit: cover; display: block;">
               </div>
               <div class="card-title-group">
-                <h3>${esc(item.nama)}</h3>
+                <h3>${escapeHTML(item.nama)}</h3>
                 <div class="card-meta-inline">
-                  <span>${esc(item.lokasi)}</span>
-                  <span>${esc(formatDate(item.tanggal))}</span>
-                  <span>Kode: <strong>${esc(kode)}</strong></span>
+                  <span>${escapeHTML(item.lokasi)}</span>
+                  <span>${escapeHTML(formatDate(item.tanggal))}</span>
+                  <span>Kode: <strong>${escapeHTML(kode)}</strong></span>
                 </div>
               </div>
             </div>
             <span class="badge ${badge.cls}">
               <span class="badge-dot"></span>
-              ${esc(badge.label)}
+              ${escapeHTML(badge.label)}
             </span>
           </div>
 
@@ -276,13 +143,13 @@
 
           <div class="card-actions-row">
             <span style="font-size: 0.86rem; color: var(--text-muted);">
-              ${esc(item.penitipan ? 'Dititipkan di: ' + item.penitipan : (item.deskripsi || ''))}
+              ${escapeHTML(item.penitipan ? 'Dititipkan di: ' + item.penitipan : (item.deskripsi || ''))}
             </span>
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
               ${chatBtn}
               <a href="../laporan/detail_barang/detail_barang.html?id=${encodeURIComponent(item.id)}" class="btn btn-outline btn-sm">Lihat Detail</a>
               ${actionStatusBtn}
-              <button type="button" class="btn btn-danger btn-sm" data-action="delete-report" data-id="${esc(item.id)}" data-name="${esc(item.nama)}">Hapus</button>
+              <button type="button" class="btn btn-danger btn-sm" data-action="delete-report" data-id="${escapeHTML(item.id)}" data-name="${escapeHTML(item.nama)}">Hapus</button>
             </div>
           </div>
         </article>
@@ -293,6 +160,8 @@
   function renderClaims(claims) {
     const container = document.getElementById('profile-klaim-list');
     if (!container) return;
+
+    const { escapeHTML } = window.LostnFoundUtils;
 
     if (!claims.length) {
       container.innerHTML = `
@@ -308,32 +177,29 @@
     }
 
     container.innerHTML = claims.map(function (c) {
-      const chatParams = new URLSearchParams({
-        item: c.kodeLaporan || ('LF-' + c.idBarang),
-        title: c.namaBarang || 'Barang',
-        finder: c.pelapor || 'Penemu Anonim',
-        id: c.idBarang || ''
-      });
+      const badge = claimBadgeInfo(c.status);
 
       return `
         <article class="item-report-card">
           <div class="card-top-row">
             <div class="card-main-meta">
-              <div class="item-category-icon" style="overflow: hidden; padding: 0;">
-                <img src="${esc(c.img || '../../assets/nowrite.jpg')}" alt="${esc(c.namaBarang)}" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+              <div class="item-category-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                </svg>
               </div>
               <div class="card-title-group">
-                <h3>${esc(c.namaBarang || 'Barang Temuan')}</h3>
+                <h3>${escapeHTML(c.itemTitle || 'Barang Temuan')}</h3>
                 <div class="card-meta-inline">
-                  <span>Lokasi: ${esc(c.lokasi || '-')}</span>
-                  <span>Kode: <strong>${esc(c.kodeLaporan || '-')}</strong></span>
-                  <span>Diajukan: ${esc(c.waktuKlaim || '-')}</span>
+                  <span>Penemu/Pelapor: <strong>${escapeHTML(c.otherName || 'Civitas Kampus')}</strong></span>
+                  <span>Lokasi: ${escapeHTML(c.itemLokasi || '-')}</span>
+                  <span>Kode: <strong>${escapeHTML(c.itemCode || '-')}</strong></span>
                 </div>
               </div>
             </div>
-            <span class="badge badge-klaim">
+            <span class="badge ${badge.cls}">
               <span class="badge-dot"></span>
-              Menunggu Verifikasi
+              ${escapeHTML(badge.label)}
             </span>
           </div>
 
@@ -344,18 +210,18 @@
               <line x1="12" y1="16" x2="12.01" y2="16"></line>
             </svg>
             <div>
-              <strong>Jawaban Ciri Rahasia yang Anda Kirimkan:</strong>
-              ${esc(c.ciriRahasia || '-')}
+              <strong>Pesan Terakhir:</strong>
+              ${escapeHTML(c.lastMessage || 'Percakapan klaim telah dibuka.')}
             </div>
           </div>
 
           <div class="card-actions-row">
             <span style="font-size: 0.85rem; color: var(--text-muted);">
-              Lanjutkan komunikasi dengan penemu atau lihat detail laporan.
+              Status barang: <strong>${escapeHTML(c.itemStatus || '-')}</strong>
             </span>
             <div style="display: flex; gap: 0.5rem;">
-              <a href="../laporan/detail_barang/detail_barang.html?id=${encodeURIComponent(c.idBarang)}" class="btn btn-outline btn-sm">Detail Barang</a>
-              <a href="../chat/chat.html?${chatParams.toString()}" class="btn btn-primary btn-sm">Buka Chat</a>
+              <a href="../laporan/detail_barang/detail_barang.html?id=${encodeURIComponent(c.laporanId)}" class="btn btn-outline btn-sm">Detail Barang</a>
+              <a href="../chat/chat.html?conv=${encodeURIComponent(c.id)}" class="btn btn-primary btn-sm">Buka Chat</a>
             </div>
           </div>
         </article>
@@ -363,39 +229,52 @@
     }).join('');
   }
 
-  async function fetchUserChatCounts() {
-    const counts = {};
+  async function initProfile() {
+    const api = window.LostnFoundAPI;
+    let user = null;
+
     try {
-      const res = await fetch(API_CHAT, { credentials: 'include' });
-      const ct = res.headers.get('content-type') || '';
-      if (res.ok && ct.includes('application/json')) {
-        const data = await res.json();
-        if (data && data.success && Array.isArray(data.data)) {
-          data.data.forEach(function (c) {
-            if (c.isOwner && c.laporanId) {
-              counts[c.laporanId] = (counts[c.laporanId] || 0) + 1;
-            }
-          });
-        }
+      const authData = await api.auth.me();
+      if (!authData.authenticated || !authData.user) return;
+      user = authData.user;
+    } catch (err) {
+      const container = document.getElementById('profile-laporan-list');
+      if (container) {
+        container.innerHTML = `<article class="item-report-card"><p style="margin:0;color:#b91c1c;">${window.LostnFoundUtils.escapeHTML(err.message)}</p></article>`;
       }
-    } catch (_) {}
-    return counts;
+      return;
+    }
+
+    try {
+      const [reportsRes, chatRes] = await Promise.all([
+        api.laporan.list({ pelapor_email: user.email }),
+        api.chat.list()
+      ]);
+
+      const reports = Array.isArray(reportsRes.data) ? reportsRes.data : [];
+      const conversations = Array.isArray(chatRes.data) ? chatRes.data : [];
+
+      const chatCounts = {};
+      conversations.forEach(function (c) {
+        if (c.isOwner && c.laporanId) {
+          chatCounts[c.laporanId] = (chatCounts[c.laporanId] || 0) + 1;
+        }
+      });
+
+      const myClaims = conversations.filter(function (c) { return !c.isOwner; });
+
+      updateStats(reports, myClaims);
+      renderReports(reports, chatCounts);
+      renderClaims(myClaims);
+    } catch (err) {
+      const container = document.getElementById('profile-laporan-list');
+      if (container) {
+        container.innerHTML = `<article class="item-report-card"><p style="margin:0;color:#b91c1c;">Gagal memuat data profil: ${window.LostnFoundUtils.escapeHTML(err.message)}</p></article>`;
+      }
+    }
   }
 
-  async function initProfile() {
-    const user = await resolveCurrentUser();
-    if (!user || !user.email) return;
-
-    const [reports, claims, chatCounts] = await Promise.all([
-      fetchUserReports(user.email),
-      Promise.resolve(loadUserClaims(user.email)),
-      fetchUserChatCounts()
-    ]);
-
-    updateStats(reports, claims);
-    renderReports(reports, chatCounts);
-    renderClaims(claims);
-
+  document.addEventListener('DOMContentLoaded', function () {
     const listEl = document.getElementById('profile-laporan-list');
     if (listEl) {
       listEl.addEventListener('click', async function (e) {
@@ -410,22 +289,10 @@
           btn.disabled = true;
           btn.textContent = 'Memproses...';
           try {
-            const res = await fetch(API_STATUS, {
-              method: 'POST',
-              credentials: 'include',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ id: Number(id), status: 'Dikembalikan' })
-            });
-            const data = await res.json().catch(function () { return null; });
-            if (!res.ok || !data || !data.success) {
-              alert((data && data.message) || 'Gagal memperbarui status.');
-              btn.disabled = false;
-              btn.textContent = 'Tandai Dikembalikan';
-              return;
-            }
+            await window.LostnFoundAPI.status.update(id, 'Dikembalikan');
             initProfile();
           } catch (err) {
-            alert('Tidak dapat terhubung ke server: ' + err.message);
+            alert(err.message || 'Gagal memperbarui status.');
             btn.disabled = false;
             btn.textContent = 'Tandai Dikembalikan';
           }
@@ -435,27 +302,18 @@
           btn.disabled = true;
           btn.textContent = 'Menghapus...';
           try {
-            const res = await fetch(`${API_LAPORAN}?id=${encodeURIComponent(id)}`, {
-              method: 'DELETE',
-              credentials: 'include'
-            });
-            const data = await res.json().catch(function () { return null; });
-            if (!res.ok || !data || !data.success) {
-              alert((data && data.message) || 'Gagal menghapus laporan.');
-              btn.disabled = false;
-              btn.textContent = 'Hapus';
-              return;
-            }
+            await window.LostnFoundAPI.laporan.remove(id);
             initProfile();
           } catch (err) {
-            alert('Tidak dapat terhubung ke server: ' + err.message);
+            alert(err.message || 'Gagal menghapus laporan.');
             btn.disabled = false;
             btn.textContent = 'Hapus';
           }
         }
       });
     }
-  }
 
-  document.addEventListener('DOMContentLoaded', initProfile);
+    initProfile();
+    window.addEventListener('lostnfound:modal-closed', initProfile);
+  });
 })();

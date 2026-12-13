@@ -266,6 +266,21 @@
 .conv-status-pill.is-verified { background: #dcfce7; color: #166534; }
 .conv-status-pill.is-done { background: #dbeafe; color: #1e40af; }
 
+.chat-banner {
+  padding: 0.65rem 1.25rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: #fee2e2;
+  color: #b91c1c;
+  border-bottom: 1px solid #fecaca;
+}
+
+.chat-banner.is-info {
+  background: #e6f7ef;
+  color: #1d7c58;
+  border-bottom-color: #bfe7d4;
+}
+
 /* Pesan */
 .messages {
   flex: 1;
