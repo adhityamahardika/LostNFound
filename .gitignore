@@ -1,0 +1,7 @@
+# =============================================================================
+# LostNFound - Git Ignore
+# =============================================================================
+
+# Kredensial database lokal — JANGAN pernah di-commit ke Git.
+# Salin .env.example menjadi .env untuk konfigurasi lokal.
+.env

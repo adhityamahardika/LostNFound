@@ -1,7 +1,6 @@
 <?php
 /**
  * Layout footer untuk halaman autentikasi.
- * Markup mengikuti Frontend/pages/login/login.html.
  */
 ?>
   <footer class="site-footer">
