@@ -46,12 +46,6 @@ $cssTambahan = $cssTambahan ?? [];
         <li><a class="nav-link" href="index.php#cara-kerja">Tentang</a></li>
       </ul>
       <div class="nav-actions">
-        <a href="Frontend/pages/chat/chat.html" class="btn-nav-chat" id="btn-navbar-chat" aria-label="Buka Pesan Chat" title="Chat">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-          </svg>
-          <span class="chat-notif-dot" id="chat-notif-badge"></span>
-        </a>
 <?php if ($pengguna !== null): ?>
 <?php if (!$onAdminPage): ?>
 <?php if (isAdmin()): ?>

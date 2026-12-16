@@ -1,7 +1,6 @@
 <?php
 /**
  * Layout footer khusus dashboard admin.
- * Markup mengikuti Frontend/pages/admin_profile/adminpage.html.
  */
 ?>
   <footer class="site-footer">

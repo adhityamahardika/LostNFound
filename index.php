@@ -8,6 +8,28 @@
 
 declare(strict_types=1);
 
+// Proteksi saat dipakai sebagai router PHP built-in server
+// (php -S localhost:8000 index.php):
+// - blokir akses dotfile (.env, .git, .htaccess, dll.) agar tidak bocor via browser
+// - serahkan file statis di assets/ ke built-in server
+if (PHP_SAPI === 'cli-server') {
+    $pathRequest = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/';
+    $namaFile = basename($pathRequest);
+
+    if (str_starts_with($namaFile, '.')) {
+        http_response_code(404);
+        exit;
+    }
+
+    if (str_starts_with($pathRequest, '/assets/')) {
+        $fileStatis = __DIR__ . $pathRequest;
+
+        if (is_file($fileStatis)) {
+            return false;
+        }
+    }
+}
+
 // Jangan tampilkan error mentah ke pengguna; detail tetap masuk error log.
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
