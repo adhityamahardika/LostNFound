@@ -1,0 +1,7 @@
+# Kredensial SMTP lokal (jangan di-commit ke repo)
+config/mail.local.php
+
+# Hasil upload pengguna (data runtime, tidak di-commit)
+assets/uploads/*
+!assets/uploads/.htaccess
+!assets/uploads/.gitkeep

@@ -277,3 +277,74 @@
   font-weight: 700;
   color: var(--brand-teal);
 }
+
+.otp-info-card {
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  border-radius: var(--radius-sm);
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.otp-info-card p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.otp-info-card strong {
+  font-size: 0.95rem;
+  color: var(--brand-teal);
+  word-break: break-all;
+}
+
+.otp-info-card small {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.otp-input-code {
+  text-align: center;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.45rem;
+}
+
+.otp-actions-row {
+  margin-top: 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.btn-link-action,
+.btn-link-muted {
+  background: none;
+  border: none;
+  padding: 0.25rem 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-link-action {
+  color: var(--brand-teal);
+}
+
+.btn-link-action:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+
+.btn-link-muted {
+  color: var(--text-muted);
+}
+
+.btn-link-action:hover:not(:disabled),
+.btn-link-muted:hover {
+  text-decoration: underline;
+}

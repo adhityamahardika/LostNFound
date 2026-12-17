@@ -2,24 +2,6 @@
    LostnFound - Unified Header / Navbar Styles
    ========================================================================== */
 
-:root {
-  --brand-navy:       #202050;
-  --brand-navy-dark:  #1a1a40;
-  --brand-teal:       #286890;
-  --brand-teal-hover: #1e5070;
-  --brand-teal-subtle: rgba(40, 104, 144, 0.10);
-  --brand-mint:       #b8e0e0;
-  --brand-hero-bg:    #e0f0f0;
-  --bg-surface:       #ffffff;
-  --border-subtle:    #d0e4e8;
-  --radius-sm:        6px;
-  --radius-md:        10px;
-  --radius-full:      9999px;
-  --font-heading:     "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
-  --font-body:        "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --transition-fast:  0.16s ease-out;
-}
-
 /* Header & Nav Containers */
 .site-nav-wrapper,
 .site-header {
@@ -50,20 +32,14 @@
   text-decoration: none;
 }
 
-.brand-logo-box {
+.brand-logo-box,
+.brand-logo {
   width: 36px;
   height: 36px;
   flex-shrink: 0;
-  font-size: 0;
-  color: transparent;
-  border: none;
-  background-color: transparent;
-
-  /* Memanggil file gambar yang ditaruh satu folder dengan navbar.css */
-  background-image: url("Logo.png");
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
+  object-fit: contain;
+  border-radius: 6px;
+  display: block;
 }
 
 .brand-title {
@@ -192,10 +168,273 @@
 }
 
 
+.nav-toggle-btn {
+  display: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md, 10px);
+  background: #ffffff;
+  border: 1.5px solid var(--border-subtle, #d0e4e8);
+  color: var(--brand-navy, #202050);
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all var(--transition-fast, 0.16s ease-out);
+}
+
+.nav-toggle-btn:hover {
+  border-color: var(--brand-teal, #286890);
+  background: var(--brand-hero-bg, #e0f0f0);
+  color: var(--brand-teal, #286890);
+}
+
 @media (max-width: 768px) {
+  .site-nav,
+  .nav {
+    flex-wrap: wrap;
+    gap: 0.65rem 0.75rem;
+    width: min(1140px, 100% - 1.5rem);
+  }
+
+  .brand-title {
+    font-size: 1.18rem;
+  }
+
+  .nav-actions {
+    margin-left: auto;
+    gap: 0.45rem;
+  }
+
+  .nav-toggle-btn {
+    display: inline-flex;
+  }
+
   .nav-menu {
     display: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    width: 100%;
+    order: 4;
+    padding: 0.65rem 0 0.25rem;
+    border-top: 1px solid var(--border-subtle, #d0e4e8);
   }
+
+  .site-nav-wrapper.is-mobile-open .nav-menu,
+  .site-header.is-mobile-open .nav-menu {
+    display: flex;
+  }
+
+  .nav-link {
+    display: block;
+    padding: 0.6rem 0.75rem;
+    border-radius: 8px;
+  }
+
+  .nav-link.active {
+    background: var(--brand-hero-bg, #e0f0f0);
+  }
+
+  .nav-link.active::after {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .nav-user-label {
+    display: none;
+  }
+
+  .nav-user-badge {
+    padding: 0.3rem;
+  }
+
+  .btn-nav-action {
+    padding: 0.45rem 0.85rem;
+    font-size: 0.84rem;
+  }
+}
+
+/* ==========================================================================
+   Global Toast & Custom Confirm/Notice Dialog
+   ========================================================================== */
+.lnf-toast-stack {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(380px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+@keyframes lnfToastIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.lnf-toast {
+  background: var(--brand-navy, #1e3446);
+  color: #ffffff;
+  padding: 0.78rem 1.05rem;
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.45;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  pointer-events: auto;
+  animation: lnfToastIn 0.2s ease-out;
+}
+
+.lnf-toast--success {
+  background: #065f46;
+}
+
+.lnf-toast--error {
+  background: #b91c1c;
+}
+
+.lnf-dialog {
+  width: min(420px, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+  color: var(--brand-navy, #1e3446);
+  background: #ffffff;
+  font-family: inherit;
+  margin: auto;
+}
+
+.lnf-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(2px);
+}
+
+.lnf-dialog h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--brand-navy, #1e3446);
+}
+
+.lnf-dialog p {
+  margin: 0 0 1.25rem;
+  font-size: 0.92rem;
+  color: var(--text-muted, #5c6b7a);
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.lnf-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.lnf-dialog-btn {
+  padding: 0.55rem 1.15rem;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+  border: 1.5px solid var(--border-subtle, #d2e2e5);
+  background: #ffffff;
+  color: var(--brand-navy, #1e3446);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.lnf-dialog-btn:hover {
+  background: #f4f7f8;
+}
+
+.lnf-dialog-btn--primary {
+  background: var(--brand-teal, #257379);
+  border-color: var(--brand-teal, #257379);
+  color: #ffffff;
+}
+
+.lnf-dialog-btn--primary:hover {
+  background: var(--brand-teal-hover, #1c5a5f);
+  border-color: var(--brand-teal-hover, #1c5a5f);
+}
+
+.lnf-dialog-btn--danger {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.lnf-dialog-btn--danger:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+/* ==========================================================================
+   Global Skeleton Loader Animation (Profile, Chat, Klaim, Admin)
+   ========================================================================== */
+@keyframes lnf-skeleton-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+@keyframes lnf-skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.68; }
+}
+
+.lnf-skeleton {
+  position: relative !important;
+  overflow: hidden !important;
+  background: #d5e2e7 !important;
+  animation: lnf-skeleton-pulse 1.5s infinite ease-in-out !important;
+  color: transparent !important;
+  border-color: transparent !important;
+  user-select: none !important;
+  pointer-events: none !important;
+}
+
+.lnf-skeleton::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.78) 50%, transparent 100%);
+  animation: lnf-skeleton-sweep 1.25s infinite ease-in-out;
+  pointer-events: none;
+}
+
+.lnf-skel-line {
+  display: block;
+  height: 14px;
+  border-radius: 6px;
+}
+
+.lnf-skel-row {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.lnf-skel-thumb {
+  width: 60px;
+  height: 60px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.lnf-skel-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 /* Tombol Ikon Chat di Pojok Kanan Navbar */

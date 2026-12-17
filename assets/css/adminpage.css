@@ -232,16 +232,3 @@
   font-weight: 600;
 }
 .report-resolved.is-deleted { background: var(--report-red-bg); border-color: var(--report-red-border); color: var(--report-red-dark); }
-
-/* Tombol Export Laporan di header admin */
-.btn.btn-export {
-  background: #2e7d32;
-  border-color: #2e7d32;
-  color: #ffffff;
-}
-
-.btn.btn-export:hover {
-  background: #1b5e20;
-  border-color: #1b5e20;
-  color: #ffffff;
-}

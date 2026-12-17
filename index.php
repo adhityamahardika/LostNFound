@@ -1,168 +1,229 @@
-<?php
-/**
- * LostNFound - Front Controller
- *
- * Semua request masuk melalui file ini.
- * Routing: index.php?page={halaman}&aksi={aksi}
- */
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LostnFound</title>
+  <link rel="icon" href="assets/nowrite.jpg" type="image/jpeg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/variables.css?v=20261214">
+  <link rel="stylesheet" href="assets/css/base.css?v=20261214">
+  <link rel="stylesheet" href="assets/css/navbar.css?v=20261214">
+  <link rel="stylesheet" href="assets/css/components.css?v=20261214">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261214">
+</head>
+<body>
 
-declare(strict_types=1);
+  <!-- Header Navigasi -->
+  <header class="site-nav-wrapper">
+    <nav class="container site-nav" aria-label="Navigasi Utama">
+      <a class="brand-group" href="index.php">
+        <img src="assets/nowrite.jpg" alt="LostnFound Logo" class="brand-logo">
+        <span class="brand-title">LostnFound</span>
+      </a>
 
-// Jangan tampilkan error mentah ke pengguna; detail tetap masuk error log.
-ini_set('display_errors', '0');
-ini_set('log_errors', '1');
+      <ul class="nav-menu">
+        <li><a class="nav-link active" href="index.php">Beranda</a></li>
+        <li><a class="nav-link" href="views/laporan/index.php">Daftar Barang</a></li>
+        <li><a class="nav-link" href="views/laporan/form.php">Lapor</a></li>
+        <li><a class="nav-link" href="#cara-kerja">Tentang</a></li>
+      </ul>
+      <div class="nav-actions">
+        <a class="btn-nav-action" href="views/auth/login.php">Masuk</a>
+      </div>
+    </nav>
+  </header>
 
-ini_set('session.use_strict_mode', '1');
-ini_set('session.use_only_cookies', '1');
-ini_set('session.gc_maxlifetime', '7200');
+  <main>
+    
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero__grid">
+        <div class="hero__content">
+          <h1>Barang hilang di kampus? Cari dan temukan di sini.</h1>
+          <p>Semua laporan barang hilang dan temuan dari seluruh gedung kampus terkumpul di satu tempat. Temukan barangmu atau laporkan barang temuan dengan mudah.</p>
+          
+          <!-- Search Box -->
+          <div class="hero__search">
+            <form role="search" action="views/laporan/index.php" method="get">
+              <div class="search-fields">
+                <div class="search-field search-field--query">
+                  <label for="hero-q">Cari Barang</label>
+                  <input type="search" id="hero-q" name="q" placeholder="Contoh: dompet, kunci motor, KTM...">
+                </div>
+                <div class="search-field">
+                  <label for="jenis">Jenis Barang</label>
+                  <select id="jenis" name="jenis">
+                    <option value="">Semua jenis</option>
+                    <option value="Aksesoris">Aksesoris</option>
+                    <option value="Kendaraan">Kendaraan</option>
+                    <option value="Dokumen">Dokumen</option>
+                    <option value="Elektronik">Elektronik</option>
+                    <option value="Tas">Tas</option>
+                    <option value="Lainnya">Lainnya</option>
+                  </select>
+                </div>
+                <div class="search-field">
+                  <label for="lokasi">Lokasi</label>
+                  <select id="lokasi" name="lokasi">
+                    <option value="">Semua lokasi</option>
+                    <option value="Kantin Utama">Kantin Utama</option>
+                    <option value="Gedung B">Gedung B</option>
+                    <option value="Perpustakaan">Perpustakaan</option>
+                    <option value="Lab Komputer">Lab Komputer</option>
+                    <option value="Aula">Aula</option>
+                    <option value="Parkiran Timur">Parkiran Timur</option>
+                  </select>
+                </div>
+                <button class="btn search-submit-btn" type="submit">Cari</button>
+              </div>
+            </form>
+          </div>
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    $secure = !empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off';
+          <!-- CTA Actions -->
+          <div class="hero__actions">
+            <a href="views/laporan/form.php?tipe=hilang" class="btn">Saya kehilangan</a>
+            <a href="views/laporan/form.php?tipe=ditemukan" class="btn btn--ghost">Saya menemukan</a>
+          </div>
+        </div>
 
-    session_set_cookie_params([
-        'lifetime' => 0,
-        'path'     => '/',
-        'secure'   => $secure,
-        'httponly' => true,
-        'samesite' => 'Lax',
-    ]);
+        <!-- Illustration Placeholder -->
+        <div class="hero__illustration" style="padding: 0; border: none; overflow: hidden; border-radius: 12px;">
+        <img src="assets/TI.jpg" alt="Rektorat Universitas Udayana" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+        </div>
+      </div>
+    </section>
 
-    session_start();
-}
+    <!-- Cara Kerja -->
+    <section class="how-it-works" id="cara-kerja">
+      <div class="container">
+        <h2 class="section-title">Cara Kerja</h2>
+        <p class="how-it-works__subtitle">Empat langkah dari laporan sampai barang kembali.</p>
+        <ol class="steps">
+          <li class="steps__item">
+            <h3>Lapor</h3>
+            <p>Buat laporan barang hilang atau barang yang kamu temukan, tambahkan foto dan lokasi.</p>
+          </li>
+          <li class="steps__item">
+            <h3>Cari</h3>
+            <p>Telusuri daftar barang dengan filter jenis, lokasi, dan tanggal untuk menemukan barangmu.</p>
+          </li>
+          <li class="steps__item">
+            <h3>Klaim dan verifikasi</h3>
+            <p>Jawab pertanyaan tentang ciri barang yang tidak terlihat di foto untuk membuktikan kepemilikan.</p>
+          </li>
+          <li class="steps__item">
+            <h3>Serah terima</h3>
+            <p>Hubungi penemu melalui chat, sepakati tempat pengambilan, dan barang kembali ke pemiliknya.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
 
-header_remove('X-Powered-By');
-header('Content-Type: text/html; charset=UTF-8');
-header('X-Content-Type-Options: nosniff');
-header('X-Frame-Options: SAMEORIGIN');
-header('Referrer-Policy: strict-origin-when-cross-origin');
-header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
-header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
-header('Pragma: no-cache');
+    <!-- Laporan Terbaru -->
+    <section class="latest-reports">
+      <div class="container">
+        <div class="latest-reports__header">
+          <div class="latest-reports__title-wrapper">
+            <h2 class="section-title">Laporan Terbaru</h2>
+            <p>Barang yang baru dilaporkan minggu ini</p>
+          </div>
+          <a href="views/laporan/index.php" class="btn btn--secondary">Lihat semua</a>
+        </div>
 
-require_once __DIR__ . '/config/helpers.php';
-require_once __DIR__ . '/config/koneksi.php';
+        <div class="grid" id="latest-reports-grid" aria-live="polite">
+          <!-- Skeleton Loading Cards (diganti dinamis oleh index.js) -->
+          <article class="item-card" aria-hidden="true">
+            <div class="item-card__image skeleton-shimmer"></div>
+            <div class="item-card__body">
+              <span class="skeleton-shimmer skeleton-line--badge"></span>
+              <div class="skeleton-shimmer skeleton-line skeleton-line--title"></div>
+              <div class="skeleton-shimmer skeleton-line skeleton-line--meta"></div>
+            </div>
+          </article>
+          <article class="item-card" aria-hidden="true">
+            <div class="item-card__image skeleton-shimmer"></div>
+            <div class="item-card__body">
+              <span class="skeleton-shimmer skeleton-line--badge"></span>
+              <div class="skeleton-shimmer skeleton-line skeleton-line--title"></div>
+              <div class="skeleton-shimmer skeleton-line skeleton-line--meta"></div>
+            </div>
+          </article>
+          <article class="item-card" aria-hidden="true">
+            <div class="item-card__image skeleton-shimmer"></div>
+            <div class="item-card__body">
+              <span class="skeleton-shimmer skeleton-line--badge"></span>
+              <div class="skeleton-shimmer skeleton-line skeleton-line--title"></div>
+              <div class="skeleton-shimmer skeleton-line skeleton-line--meta"></div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
 
-/**
- * Autoload sederhana untuk class di controllers/ dan models/.
- */
-spl_autoload_register(static function (string $class): void {
-    $base = __DIR__;
+    <!-- FAQ -->
+    <section class="faq">
+      <div class="container">
+        <h2 class="section-title">Pertanyaan Umum</h2>
+        <p class="faq__subtitle">Soal verifikasi dan privasi.</p>
+        <div class="faq__list">
+          
+          <details class="faq__item">
+            <summary>Bagaimana saya membuktikan barang itu milik saya?</summary>
+            <div class="faq__answer">
+              <p>Saat mengklaim barang, kamu akan diminta menjawab pertanyaan tentang ciri-ciri barang yang tidak ditampilkan di foto, seperti isi dompet, warna pelapis dalam tas, atau detail lain yang hanya pemilik asli yang tahu. Sistem akan mencocokkan jawabanmu dengan ciri rahasia yang diisi oleh penemu atau pelapor.</p>
+            </div>
+          </details>
 
-    foreach (['controllers', 'controllers/member', 'controllers/admin', 'models'] as $folder) {
-        $file = $base . '/' . $folder . '/' . $class . '.php';
-        if (is_file($file)) {
-            require_once $file;
-            return;
-        }
-    }
-});
+          <details class="faq__item">
+            <summary>Apakah nomor HP saya ditampilkan?</summary>
+            <div class="faq__answer">
+              <p>Tidak. Nomor HP dan data pribadi kamu tidak ditampilkan secara terbuka. Komunikasi antara pemilik dan penemu dilakukan melalui fitur chat internal yang menjaga privasi kedua belah pihak. Kontak langsung hanya dibagikan jika kedua pihak menyetujuinya.</p>
+            </div>
+          </details>
 
-set_exception_handler(static function (Throwable $e): void {
-    error_log('[LostNFound] ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+          <details class="faq__item">
+            <summary>Berapa lama laporan aktif?</summary>
+            <div class="faq__answer">
+              <p>Laporan akan tetap aktif dan dapat dicari selama 90 hari sejak tanggal pelaporan. Jika barang sudah ditemukan atau dikembalikan sebelum batas waktu, status laporan akan diubah menjadi "Dikembalikan" dan tidak lagi muncul di pencarian aktif. Kamu juga bisa menutup laporan sendiri kapan saja.</p>
+            </div>
+          </details>
 
-    if (headers_sent()) {
-        echo 'Terjadi kesalahan pada server.';
-        return;
-    }
+        </div>
+      </div>
+    </section>
 
-    http_response_code(500);
-    (new ErrorController())->serverError();
-});
+  </main>
 
-// Cek status akun & idle timeout sekali per request.
-refreshSessionUser();
+  <!-- Footer -->
+  <footer class="site-footer" id="kontak">
+    <div class="container footer-grid">
+      <div>
+        <h3>LostnFound</h3>
+        <p>Layanan barang hilang dan temuan untuk civitas kampus. Memudahkan proses pengembalian barang dengan sistem verifikasi kepemilikan.</p>
+      </div>
+      <div>
+        <h3>Jelajahi</h3>
+        <p>
+          <a href="views/laporan/index.php">Daftar Barang</a><br>
+          <a href="views/laporan/form.php">Lapor</a>
+        </p>
+      </div>
+      <div>
+        <h3>Bantuan</h3>
+        <p>
+          <a href="#cara-kerja">Tentang</a><br>
+          <a href="#kontak">Kontak</a>
+        </p>
+      </div>
+    </div>
+  </footer>
 
-/**
- * Peta route.
- *
- * - default : aksi yang dipakai jika ?aksi tidak diisi
- * - aksi    : daftar aksi yang diizinkan => method controller
- *
- * Aksi di luar daftar menghasilkan 404, sehingga method controller
- * tidak bisa dipanggil sembarangan dari URL.
- */
-$routes = [
-    'home' => [
-        'controller' => HomeController::class,
-        'default'    => 'index',
-        'aksi'       => ['index' => 'index'],
-    ],
-    'auth/login' => [
-        'controller' => AuthController::class,
-        'default'    => 'login',
-        'aksi'       => [
-            'login'  => 'login',
-            'proses' => 'prosesLogin',
-        ],
-    ],
-    'auth/register' => [
-        'controller' => AuthController::class,
-        'default'    => 'register',
-        'aksi'       => [
-            'register' => 'register',
-            'proses'   => 'prosesRegister',
-        ],
-    ],
-    'auth/logout' => [
-        'controller' => AuthController::class,
-        'default'    => 'logout',
-        'aksi'       => ['logout' => 'logout'],
-    ],
-    'laporan' => [
-        'controller' => MemberLaporanController::class,
-        'default'    => 'index',
-        'aksi'       => [
-            'index'  => 'index',
-            'detail' => 'detail',
-            'baru'   => 'baru',
-            'simpan' => 'simpan',
-            'hapus'  => 'hapus',
-        ],
-    ],
-    'admin' => [
-        'controller' => AdminController::class,
-        'default'    => 'index',
-        'aksi'       => [
-            'index'        => 'index',
-            'updateStatus' => 'updateStatus',
-            'toggleUser'   => 'toggleUser',
-        ],
-    ],
-    'admin/laporan' => [
-        'controller' => AdminLaporanController::class,
-        'default'    => 'index',
-        'aksi'       => [
-            'index'  => 'index',
-            'export' => 'export',
-        ],
-    ],
-];
-
-$page = trim((string) ($_GET['page'] ?? 'home'));
-if ($page === '') {
-    $page = 'home';
-}
-
-$route = $routes[$page] ?? null;
-
-if ($route === null) {
-    (new ErrorController())->notFound();
-    exit;
-}
-
-$aksi = trim((string) ($_GET['aksi'] ?? ''));
-if ($aksi === '') {
-    $aksi = $route['default'];
-}
-
-$method = $route['aksi'][$aksi] ?? null;
-
-if ($method === null) {
-    (new ErrorController())->notFound();
-    exit;
-}
-
-$controllerClass = $route['controller'];
-/** @var Controller $controller */
-$controller = new $controllerClass();
-$controller->{$method}();
+  <script src="assets/js/utils.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/index.js"></script>
+</body>
+</html>
