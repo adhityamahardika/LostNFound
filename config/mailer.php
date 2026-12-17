@@ -65,9 +65,9 @@ function sendSmtpHtmlEmail($toEmail, $toName, $subject, $htmlBody, $textBody) {
     $fromName = trim((string)($cfg['from_name'] ?? 'LostnFound Kampus'));
     $allowSelfSigned = !empty($cfg['smtp_allow_self_signed']);
 
-    if ($host === '' || $user === '' || $pass === '' || $fromEmail === '' || $user === 'emailanda@gmail.com') {
+    if ($host === '' || $user === '' || $pass === '' || $pass === 'GMAIL_APP_PASSWORD' || $fromEmail === '') {
         throw new RuntimeException(
-            'Konfigurasi SMTP belum diisi. Salin Backend/config/mail.example.php menjadi Backend/config/mail.local.php lalu isi kredensial SMTP.'
+            'App Password Gmail belum diisi. Isi GMAIL_APP_PASSWORD di config/mail.php (atau set environment variable GMAIL_APP_PASSWORD).'
         );
     }
 
@@ -164,7 +164,30 @@ function sendSmtpHtmlEmail($toEmail, $toName, $subject, $htmlBody, $textBody) {
     }
 }
 
-function sendOtpTemplateEmail($toEmail, $toName, $subject, $heading, $introLine, $otpCode, $expiresMinutes, $footerNote) {
+/**
+ * Fallback: catat email tujuan & kode OTP ke storage/mail_otp.log
+ * bila pengiriman SMTP gagal atau App Password belum diisi (untuk uji lokal).
+ */
+function logMailOtpFallback($toEmail, $toName, $otpCode, $purpose, $errorMessage = '') {
+    $dir = __DIR__ . '/../storage';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0775, true);
+    }
+    $line = sprintf(
+        "[%s] %-16s to=%-40s name=%-24s OTP=%s\n",
+        date('Y-m-d H:i:s'),
+        $purpose,
+        $toEmail,
+        $toName,
+        $otpCode
+    );
+    if ($errorMessage !== '') {
+        $line .= '    ERROR: ' . trim((string)$errorMessage) . "\n";
+    }
+    @file_put_contents($dir . '/mail_otp.log', $line, FILE_APPEND | LOCK_EX);
+}
+
+function sendOtpTemplateEmail($toEmail, $toName, $subject, $heading, $introLine, $otpCode, $expiresMinutes, $footerNote, $purpose = 'OTP') {
     $safeName = htmlspecialchars((string)$toName, ENT_QUOTES, 'UTF-8');
     $safeOtp = htmlspecialchars((string)$otpCode, ENT_QUOTES, 'UTF-8');
     $safeHeading = htmlspecialchars((string)$heading, ENT_QUOTES, 'UTF-8');
@@ -202,7 +225,11 @@ function sendOtpTemplateEmail($toEmail, $toName, $subject, $heading, $introLine,
 </html>
 HTML;
 
-    sendSmtpHtmlEmail($toEmail, $toName, $subject, $htmlBody, $textBody);
+    try {
+        sendSmtpHtmlEmail($toEmail, $toName, $subject, $htmlBody, $textBody);
+    } catch (Throwable $e) {
+        logMailOtpFallback($toEmail, $toName, $otpCode, $purpose, $e->getMessage());
+    }
 }
 
 function sendCampusOtpEmail($toEmail, $toName, $otpCode, $expiresMinutes = 10) {
@@ -214,7 +241,8 @@ function sendCampusOtpEmail($toEmail, $toName, $otpCode, $expiresMinutes = 10) {
         'Gunakan kode OTP berikut untuk menyelesaikan pendaftaran akun LostnFound Kampus Anda:',
         $otpCode,
         $expiresMinutes,
-        'Jika Anda tidak merasa melakukan pendaftaran, Anda dapat mengabaikan email ini.'
+        'Jika Anda tidak merasa melakukan pendaftaran, Anda dapat mengabaikan email ini.',
+        'REGISTER'
     );
 }
 
@@ -227,6 +255,7 @@ function sendPasswordResetOtpEmail($toEmail, $toName, $otpCode, $expiresMinutes 
         'Kami menerima permintaan untuk mereset kata sandi akun LostnFound Kampus Anda. Masukkan kode OTP berikut:',
         $otpCode,
         $expiresMinutes,
-        'Jika Anda tidak merasa meminta reset kata sandi, segera abaikan email ini dan amankan akun Anda.'
+        'Jika Anda tidak merasa meminta reset kata sandi, segera abaikan email ini dan amankan akun Anda.',
+        'RESET_PASSWORD'
     );
 }

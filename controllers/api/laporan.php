@@ -11,6 +11,7 @@
 // ==============================================================================
 
 require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../models/Laporan.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -37,9 +38,7 @@ if ($method === 'GET') {
     // A. Ambil Detail Barang Berdasarkan ID
     if (isset($_GET['id']) && !empty($_GET['id'])) {
         $id = (int)$_GET['id'];
-        $stmt = $pdo->prepare("SELECT * FROM `laporan` WHERE `id` = ?");
-        $stmt->execute([$id]);
-        $item = $stmt->fetch();
+        $item = Laporan::findById($pdo, $id);
 
         if (!$item) {
             sendJsonError(404, 'Laporan tidak ditemukan.');
@@ -98,20 +97,11 @@ if ($method === 'GET') {
         $params[':query'] = '%' . $_GET['q'] . '%';
     }
 
-    $sql = "SELECT * FROM `laporan`";
-    if (!empty($conditions)) {
-        $sql .= " WHERE " . implode(" AND ", $conditions);
-    }
-    $sql .= " ORDER BY `tanggal` DESC, `id` DESC";
+    $limit = (!empty($_GET['limit']) && (int)$_GET['limit'] > 0)
+        ? min((int)$_GET['limit'], 100)
+        : null;
 
-    if (!empty($_GET['limit']) && (int)$_GET['limit'] > 0) {
-        $limit = min((int)$_GET['limit'], 100);
-        $sql .= " LIMIT " . $limit;
-    }
-
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute($params);
-    $rows = $stmt->fetchAll();
+    $rows = Laporan::listFiltered($pdo, $conditions, $params, $limit);
 
     $data = array_map(function ($row) use ($caller) {
         return formatLaporanItem($row, canAccessPrivateFields($row, $caller));
@@ -158,21 +148,14 @@ if ($method === 'POST') {
         'ciri_rahasia' => $ciriRahasia
     ]);
 
-    ensureLaporanFotoColumns($pdo);
+    Laporan::ensureFotoColumns($pdo);
     $uploadedPhotos = extractUploadedPhotos($inputData);
     $fotoPath  = $uploadedPhotos[0] ?? 'assets/nowrite.jpg';
     $foto2Path = $uploadedPhotos[1] ?? null;
     $foto3Path = $uploadedPhotos[2] ?? null;
 
     try {
-        $stmt = $pdo->prepare("
-            INSERT INTO `laporan` 
-                (`tipe`, `nama_barang`, `jenis_barang`, `tanggal`, `lokasi`, `penitipan`, `deskripsi`, `ciri_rahasia`, `foto`, `foto_2`, `foto_3`, `status`, `pelapor_email`, `pelapor_name`)
-            VALUES 
-                (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ");
-
-        $stmt->execute([
+        $newId = Laporan::create($pdo, [
             $tipe,
             $namaBarang,
             $jenisBarang ?: 'Lainnya',
@@ -189,10 +172,7 @@ if ($method === 'POST') {
             $pelaporName
         ]);
 
-        $newId = (int)$pdo->lastInsertId();
-        $stmtGet = $pdo->prepare("SELECT * FROM `laporan` WHERE `id` = ?");
-        $stmtGet->execute([$newId]);
-        $insertedItem = formatLaporanItem($stmtGet->fetch(), true);
+        $insertedItem = formatLaporanItem(Laporan::findById($pdo, $newId), true);
 
         http_response_code(201);
         echo json_encode([
@@ -240,7 +220,7 @@ if ($method === 'PUT' || $method === 'PATCH') {
         'ciri_rahasia' => $ciriRahasia
     ]);
 
-    ensureLaporanFotoColumns($pdo);
+    Laporan::ensureFotoColumns($pdo);
     $newPhotos = extractUploadedPhotos($inputData);
     $fotoPath  = $existing['foto'];
     $foto2Path = $existing['foto_2'] ?? null;
@@ -258,24 +238,7 @@ if ($method === 'PUT' || $method === 'PATCH') {
     }
 
     try {
-        $stmt = $pdo->prepare("
-            UPDATE `laporan`
-            SET `tipe` = ?,
-                `nama_barang` = ?,
-                `jenis_barang` = ?,
-                `tanggal` = ?,
-                `lokasi` = ?,
-                `penitipan` = ?,
-                `deskripsi` = ?,
-                `ciri_rahasia` = ?,
-                `foto` = ?,
-                `foto_2` = ?,
-                `foto_3` = ?,
-                `status` = ?
-            WHERE `id` = ?
-        ");
-
-        $stmt->execute([
+        Laporan::update($pdo, $id, [
             $tipe,
             $namaBarang,
             $jenisBarang ?: 'Lainnya',
@@ -287,13 +250,10 @@ if ($method === 'PUT' || $method === 'PATCH') {
             $fotoPath ?: 'assets/nowrite.jpg',
             $foto2Path,
             $foto3Path,
-            $status,
-            $id
+            $status
         ]);
 
-        $stmtGet = $pdo->prepare("SELECT * FROM `laporan` WHERE `id` = ?");
-        $stmtGet->execute([$id]);
-        $updatedItem = formatLaporanItem($stmtGet->fetch(), true);
+        $updatedItem = formatLaporanItem(Laporan::findById($pdo, $id), true);
 
         echo json_encode([
             'success' => true,
@@ -324,8 +284,7 @@ if ($method === 'DELETE') {
         deleteLocalUpload($item['foto_2'] ?? '');
         deleteLocalUpload($item['foto_3'] ?? '');
 
-        $stmtDel = $pdo->prepare("DELETE FROM `laporan` WHERE `id` = ?");
-        $stmtDel->execute([$id]);
+        Laporan::delete($pdo, $id);
 
         echo json_encode([
             'success' => true,
@@ -421,9 +380,7 @@ function requireAuthorizedLaporan($pdo, $id, $caller, $actionVerb) {
     }
 
     try {
-        $stmt = $pdo->prepare("SELECT * FROM `laporan` WHERE `id` = ?");
-        $stmt->execute([$id]);
-        $item = $stmt->fetch();
+        $item = Laporan::findById($pdo, $id);
     } catch (PDOException $e) {
         sendJsonError(500, 'Gagal mengambil data laporan: ' . $e->getMessage());
     }
@@ -542,19 +499,6 @@ function formatLaporanItem($row, $includePrivate = false) {
     }
 
     return $formatted;
-}
-
-function ensureLaporanFotoColumns($pdo) {
-    try {
-        if (!$pdo->query("SHOW COLUMNS FROM `laporan` LIKE 'foto_2'")->fetch()) {
-            $pdo->exec("ALTER TABLE `laporan` ADD COLUMN `foto_2` VARCHAR(255) DEFAULT NULL AFTER `foto`");
-        }
-        if (!$pdo->query("SHOW COLUMNS FROM `laporan` LIKE 'foto_3'")->fetch()) {
-            $pdo->exec("ALTER TABLE `laporan` ADD COLUMN `foto_3` VARCHAR(255) DEFAULT NULL AFTER `foto_2`");
-        }
-    } catch (PDOException $e) {
-        // Abaikan jika gagal mengecek kolom
-    }
 }
 
 /**

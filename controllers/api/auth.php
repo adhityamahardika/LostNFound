@@ -13,6 +13,9 @@
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../config/mailer.php';
+require_once __DIR__ . '/../../models/User.php';
+require_once __DIR__ . '/../../models/Otp.php';
+require_once __DIR__ . '/../../models/PasswordReset.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -50,12 +53,7 @@ if ($method === 'GET') {
             sendAuthError(403, 'Akses ditolak: hanya admin yang dapat melihat daftar pengguna.');
         }
         try {
-            $stmtUsers = $pdo->query("
-                SELECT `id`, `name`, `initials`, `email`, `role`, `access_role`, `phone`, `email_verified_at`, `created_at`
-                FROM `users`
-                ORDER BY `id` DESC
-            ");
-            $rows = $stmtUsers->fetchAll();
+            $rows = User::all($pdo);
             $users = array_map(function ($row) {
                 return formatUserPayload($row);
             }, $rows);
@@ -80,9 +78,7 @@ if ($method === 'GET') {
 
     // Sinkronkan data user terbaru dari database
     try {
-        $stmt = $pdo->prepare("SELECT * FROM `users` WHERE `id` = ? LIMIT 1");
-        $stmt->execute([$sessionUser['id']]);
-        $row = $stmt->fetch();
+        $row = User::findById($pdo, $sessionUser['id']);
         if (!$row) {
             clearAuthSession();
             echo json_encode([
@@ -208,24 +204,29 @@ function computeInitials($name) {
     return $initials ?: 'US';
 }
 
-function validateCampusEmailOrExit($email) {
-    $mailCfg = getMailConfig();
-    $allowedDomains = $mailCfg['allowed_email_domains'] ?? ['student.unud.ac.id'];
-    $allowedDomains = array_map('strtolower', (array)$allowedDomains);
+/**
+ * Cek apakah email adalah email kampus yang valid:
+ * format benar DAN mengandung '@student' atau '@kampus.ac.id' (case-insensitive).
+ */
+function isValidCampusEmail($email) {
+    $email = strtolower(trim((string)$email));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return false;
+    }
+    return strpos($email, '@student') !== false || strpos($email, '@kampus.ac.id') !== false;
+}
 
-    $emailDomain = strtolower(substr((string)strrchr($email, '@'), 1));
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !in_array($emailDomain, $allowedDomains, true)) {
-        $domainLabels = implode(' / ', array_map(function ($d) {
-            return '@' . $d;
-        }, $allowedDomains));
-        sendAuthError(400, "Gunakan email kampus yang valid ({$domainLabels}).");
+/**
+ * Validasi email kampus; kirim error 400 bila tidak valid.
+ */
+function validateCampusEmailOrExit($email) {
+    if (!isValidCampusEmail($email)) {
+        sendAuthError(400, 'Gunakan email kampus yang valid (mengandung @student atau @kampus.ac.id).');
     }
 }
 
 function ensureEmailNotRegistered($pdo, $email) {
-    $check = $pdo->prepare("SELECT `id` FROM `users` WHERE LOWER(`email`) = LOWER(?) LIMIT 1");
-    $check->execute([$email]);
-    if ($check->fetch()) {
+    if (User::emailExists($pdo, $email)) {
         sendAuthError(409, 'Email tersebut sudah terdaftar. Silakan masuk.');
     }
 }
@@ -242,14 +243,14 @@ function handleLogin($pdo, $inputData) {
         sendAuthError(400, 'Email kampus dan kata sandi wajib diisi.');
     }
 
+    // Validasi email kampus hanya bila identifier berupa email (mengandung '@').
+    // Username (tanpa '@') tetap diizinkan untuk login.
+    if (strpos($email, '@') !== false && !isValidCampusEmail($email)) {
+        sendAuthError(400, 'Gunakan email kampus yang valid (mengandung @student atau @kampus.ac.id).');
+    }
+
     try {
-        $stmt = $pdo->prepare("
-            SELECT * FROM `users`
-            WHERE LOWER(`email`) = LOWER(?)
-            LIMIT 1
-        ");
-        $stmt->execute([$email]);
-        $row = $stmt->fetch();
+        $row = User::findByEmail($pdo, $email);
 
         if (!$row || !password_verify($password, $row['password_hash'])) {
             sendAuthError(401, 'Email kampus atau kata sandi salah.');
@@ -292,14 +293,7 @@ function handleSendOtp($pdo, $inputData) {
     try {
         ensureEmailNotRegistered($pdo, $email);
 
-        $stmtCooldown = $pdo->prepare("
-            SELECT `id`, TIMESTAMPDIFF(SECOND, `last_sent_at`, NOW()) AS `elapsed_seconds`
-            FROM `email_otps`
-            WHERE LOWER(`email`) = LOWER(?)
-            LIMIT 1
-        ");
-        $stmtCooldown->execute([$email]);
-        $existingPending = $stmtCooldown->fetch();
+        $existingPending = Otp::findCooldownByEmail($pdo, $email);
 
         if ($existingPending && $existingPending['elapsed_seconds'] !== null) {
             $elapsed = (int)$existingPending['elapsed_seconds'];
@@ -319,29 +313,7 @@ function handleSendOtp($pdo, $inputData) {
 
         $pdo->beginTransaction();
 
-        $upsert = $pdo->prepare("
-            INSERT INTO `email_otps`
-                (`email`, `name`, `password_hash`, `phone`, `otp_hash`, `attempts`, `sent_count`, `last_sent_at`, `expires_at`)
-            VALUES
-                (?, ?, ?, ?, ?, 0, 1, NOW(), DATE_ADD(NOW(), INTERVAL ? SECOND))
-            ON DUPLICATE KEY UPDATE
-                `name`          = VALUES(`name`),
-                `password_hash` = VALUES(`password_hash`),
-                `phone`         = VALUES(`phone`),
-                `otp_hash`      = VALUES(`otp_hash`),
-                `attempts`      = 0,
-                `sent_count`    = `sent_count` + 1,
-                `last_sent_at`  = NOW(),
-                `expires_at`    = VALUES(`expires_at`)
-        ");
-        $upsert->execute([
-            $email,
-            $name,
-            $passwordHash,
-            $phone ?: null,
-            $otpHash,
-            OTP_TTL_SECONDS
-        ]);
+        Otp::upsert($pdo, $email, $name, $passwordHash, $phone, $otpHash, OTP_TTL_SECONDS);
 
         sendCampusOtpEmail($email, $name, $otpCode, (int)(OTP_TTL_SECONDS / 60));
 
@@ -373,14 +345,7 @@ function handleResendOtp($pdo, $inputData) {
     try {
         ensureEmailNotRegistered($pdo, $email);
 
-        $stmt = $pdo->prepare("
-            SELECT `id`, `name`, TIMESTAMPDIFF(SECOND, `last_sent_at`, NOW()) AS `elapsed_seconds`
-            FROM `email_otps`
-            WHERE LOWER(`email`) = LOWER(?)
-            LIMIT 1
-        ");
-        $stmt->execute([$email]);
-        $pending = $stmt->fetch();
+        $pending = Otp::findResendByEmail($pdo, $email);
 
         if (!$pending) {
             sendAuthError(404, 'Sesi pendaftaran tidak ditemukan. Silakan isi formulir daftar kembali.');
@@ -403,16 +368,7 @@ function handleResendOtp($pdo, $inputData) {
 
         $pdo->beginTransaction();
 
-        $update = $pdo->prepare("
-            UPDATE `email_otps`
-            SET `otp_hash`     = ?,
-                `attempts`     = 0,
-                `sent_count`   = `sent_count` + 1,
-                `last_sent_at` = NOW(),
-                `expires_at`   = DATE_ADD(NOW(), INTERVAL ? SECOND)
-            WHERE `id` = ?
-        ");
-        $update->execute([$otpHash, OTP_TTL_SECONDS, $pending['id']]);
+        Otp::updateCode($pdo, $pending['id'], $otpHash, OTP_TTL_SECONDS);
 
         sendCampusOtpEmail($email, $pending['name'], $otpCode, (int)(OTP_TTL_SECONDS / 60));
 
@@ -450,14 +406,7 @@ function handleVerifyOtp($pdo, $inputData) {
     try {
         ensureEmailNotRegistered($pdo, $email);
 
-        $stmt = $pdo->prepare("
-            SELECT *, (`expires_at` < NOW()) AS `is_expired`
-            FROM `email_otps`
-            WHERE LOWER(`email`) = LOWER(?)
-            LIMIT 1
-        ");
-        $stmt->execute([$email]);
-        $pending = $stmt->fetch();
+        $pending = Otp::findPendingByEmail($pdo, $email);
 
         if (!$pending) {
             sendAuthError(404, 'Permintaan OTP tidak ditemukan. Silakan isi formulir daftar kembali.');
@@ -474,8 +423,7 @@ function handleVerifyOtp($pdo, $inputData) {
 
         if (!password_verify($otp, $pending['otp_hash'])) {
             $newAttempts = $attempts + 1;
-            $inc = $pdo->prepare("UPDATE `email_otps` SET `attempts` = ? WHERE `id` = ?");
-            $inc->execute([$newAttempts, $pending['id']]);
+            Otp::incrementAttempts($pdo, $pending['id'], $newAttempts);
             $remaining = max(0, OTP_MAX_ATTEMPTS - $newAttempts);
             if ($remaining === 0) {
                 sendAuthError(429, 'Kode OTP salah dan batas percobaan habis. Silakan klik Kirim Ulang OTP.');
@@ -486,28 +434,13 @@ function handleVerifyOtp($pdo, $inputData) {
         $pdo->beginTransaction();
 
         $initials = computeInitials($pending['name']);
-        $insertUser = $pdo->prepare("
-            INSERT INTO `users` (`name`, `initials`, `email`, `password_hash`, `role`, `access_role`, `phone`, `email_verified_at`)
-            VALUES (?, ?, ?, ?, 'Mahasiswa', 'user', ?, NOW())
-        ");
-        $insertUser->execute([
-            $pending['name'],
-            $initials,
-            $pending['email'],
-            $pending['password_hash'],
-            $pending['phone'] ?: null
-        ]);
+        $newId = User::create($pdo, $pending['name'], $initials, $pending['email'], $pending['password_hash'], $pending['phone']);
 
-        $newId = (int)$pdo->lastInsertId();
-
-        $delOtp = $pdo->prepare("DELETE FROM `email_otps` WHERE `id` = ?");
-        $delOtp->execute([$pending['id']]);
+        Otp::delete($pdo, $pending['id']);
 
         $pdo->commit();
 
-        $stmtGet = $pdo->prepare("SELECT * FROM `users` WHERE `id` = ? LIMIT 1");
-        $stmtGet->execute([$newId]);
-        $userPayload = formatUserPayload($stmtGet->fetch());
+        $userPayload = formatUserPayload(User::findById($pdo, $newId));
 
         initAuthSession();
         if (session_status() === PHP_SESSION_ACTIVE) {
@@ -527,21 +460,6 @@ function handleVerifyOtp($pdo, $inputData) {
         }
         sendAuthError(500, 'Gagal memverifikasi kode OTP: ' . $e->getMessage());
     }
-}
-
-function ensurePasswordResetsTable($pdo) {
-    $pdo->exec("
-        CREATE TABLE IF NOT EXISTS `password_resets` (
-            `id` INT AUTO_INCREMENT PRIMARY KEY,
-            `email` VARCHAR(100) NOT NULL UNIQUE,
-            `otp_hash` VARCHAR(255) NOT NULL,
-            `attempts` TINYINT UNSIGNED NOT NULL DEFAULT 0,
-            `sent_count` SMALLINT UNSIGNED NOT NULL DEFAULT 1,
-            `last_sent_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            `expires_at` DATETIME NOT NULL,
-            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    ");
 }
 
 function handleChangePassword($pdo, $inputData) {
@@ -571,17 +489,14 @@ function handleChangePassword($pdo, $inputData) {
     }
 
     try {
-        $stmt = $pdo->prepare("SELECT `id`, `password_hash` FROM `users` WHERE `id` = ? LIMIT 1");
-        $stmt->execute([(int)$sessionUser['id']]);
-        $row = $stmt->fetch();
+        $row = User::findById($pdo, (int)$sessionUser['id']);
 
         if (!$row || !password_verify($oldPassword, $row['password_hash'])) {
             sendAuthError(400, 'Kata sandi saat ini salah.');
         }
 
         $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
-        $upd = $pdo->prepare("UPDATE `users` SET `password_hash` = ? WHERE `id` = ?");
-        $upd->execute([$newHash, (int)$row['id']]);
+        User::updatePasswordById($pdo, (int)$row['id'], $newHash);
 
         echo json_encode([
             'success' => true,
@@ -594,29 +509,21 @@ function handleChangePassword($pdo, $inputData) {
 
 function handleForgotPassword($pdo, $inputData) {
     $email = strtolower(trim((string)($inputData['email'] ?? '')));
-    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    if ($email === '') {
         sendAuthError(400, 'Masukkan alamat email yang valid.');
     }
+    validateCampusEmailOrExit($email);
 
     try {
-        $stmtUser = $pdo->prepare("SELECT `id`, `name`, `email` FROM `users` WHERE LOWER(`email`) = LOWER(?) LIMIT 1");
-        $stmtUser->execute([$email]);
-        $userRow = $stmtUser->fetch();
+        $userRow = User::findByEmail($pdo, $email);
 
         if (!$userRow) {
             sendAuthError(404, 'Email tersebut belum terdaftar.');
         }
 
-        ensurePasswordResetsTable($pdo);
+        PasswordReset::ensureTable($pdo);
 
-        $stmtCooldown = $pdo->prepare("
-            SELECT `id`, TIMESTAMPDIFF(SECOND, `last_sent_at`, NOW()) AS `elapsed_seconds`
-            FROM `password_resets`
-            WHERE LOWER(`email`) = LOWER(?)
-            LIMIT 1
-        ");
-        $stmtCooldown->execute([$userRow['email']]);
-        $existingPending = $stmtCooldown->fetch();
+        $existingPending = PasswordReset::findCooldownByEmail($pdo, $userRow['email']);
 
         if ($existingPending && $existingPending['elapsed_seconds'] !== null) {
             $elapsed = (int)$existingPending['elapsed_seconds'];
@@ -635,23 +542,7 @@ function handleForgotPassword($pdo, $inputData) {
 
         $pdo->beginTransaction();
 
-        $upsert = $pdo->prepare("
-            INSERT INTO `password_resets`
-                (`email`, `otp_hash`, `attempts`, `sent_count`, `last_sent_at`, `expires_at`)
-            VALUES
-                (?, ?, 0, 1, NOW(), DATE_ADD(NOW(), INTERVAL ? SECOND))
-            ON DUPLICATE KEY UPDATE
-                `otp_hash`     = VALUES(`otp_hash`),
-                `attempts`     = 0,
-                `sent_count`   = `sent_count` + 1,
-                `last_sent_at` = NOW(),
-                `expires_at`   = VALUES(`expires_at`)
-        ");
-        $upsert->execute([
-            strtolower($userRow['email']),
-            $otpHash,
-            OTP_TTL_SECONDS
-        ]);
+        PasswordReset::upsert($pdo, $userRow['email'], $otpHash, OTP_TTL_SECONDS);
 
         sendPasswordResetOtpEmail($userRow['email'], $userRow['name'], $otpCode, (int)(OTP_TTL_SECONDS / 60));
 
@@ -678,9 +569,10 @@ function handleResetPassword($pdo, $inputData) {
     $newPassword     = (string)($inputData['new_password'] ?? '');
     $confirmPassword = array_key_exists('confirm_password', $inputData) ? (string)$inputData['confirm_password'] : $newPassword;
 
-    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    if ($email === '') {
         sendAuthError(400, 'Alamat email tidak valid.');
     }
+    validateCampusEmailOrExit($email);
 
     if (!preg_match('/^\d{6}$/', $otp)) {
         sendAuthError(400, 'Kode OTP harus berupa 6 digit angka.');
@@ -695,16 +587,9 @@ function handleResetPassword($pdo, $inputData) {
     }
 
     try {
-        ensurePasswordResetsTable($pdo);
+        PasswordReset::ensureTable($pdo);
 
-        $stmt = $pdo->prepare("
-            SELECT *, (`expires_at` < NOW()) AS `is_expired`
-            FROM `password_resets`
-            WHERE LOWER(`email`) = LOWER(?)
-            LIMIT 1
-        ");
-        $stmt->execute([$email]);
-        $pending = $stmt->fetch();
+        $pending = PasswordReset::findPendingByEmail($pdo, $email);
 
         if (!$pending) {
             sendAuthError(404, 'Permintaan reset kata sandi tidak ditemukan. Silakan kirim OTP lagi.');
@@ -721,8 +606,7 @@ function handleResetPassword($pdo, $inputData) {
 
         if (!password_verify($otp, $pending['otp_hash'])) {
             $newAttempts = $attempts + 1;
-            $inc = $pdo->prepare("UPDATE `password_resets` SET `attempts` = ? WHERE `id` = ?");
-            $inc->execute([$newAttempts, $pending['id']]);
+            PasswordReset::incrementAttempts($pdo, $pending['id'], $newAttempts);
             $remaining = max(0, OTP_MAX_ATTEMPTS - $newAttempts);
             if ($remaining === 0) {
                 sendAuthError(429, 'Kode OTP salah dan batas percobaan habis. Silakan kirim ulang kode OTP.');
@@ -733,11 +617,9 @@ function handleResetPassword($pdo, $inputData) {
         $pdo->beginTransaction();
 
         $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
-        $updUser = $pdo->prepare("UPDATE `users` SET `password_hash` = ? WHERE LOWER(`email`) = LOWER(?)");
-        $updUser->execute([$newHash, $email]);
+        User::updatePasswordByEmail($pdo, $email, $newHash);
 
-        $delReset = $pdo->prepare("DELETE FROM `password_resets` WHERE `id` = ?");
-        $delReset->execute([$pending['id']]);
+        PasswordReset::delete($pdo, $pending['id']);
 
         $pdo->commit();
 

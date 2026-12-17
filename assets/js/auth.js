@@ -17,6 +17,15 @@
     return global.LostnFoundAPI;
   }
 
+  /**
+   * Validasi email kampus: format valid DAN mengandung '@student' atau '@kampus.ac.id'.
+   */
+  function isValidCampusEmail(value) {
+    const email = String(value || '').trim().toLowerCase();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+      && (email.includes('@student') || email.includes('@kampus.ac.id'));
+  }
+
   function getPaths() {
     const rawPath = window.location.pathname.replace(/\\/g, '/');
     const root = utils() ? utils().getFrontendRoot() : '';
@@ -330,8 +339,8 @@
         const emailVal = (emailEl ? emailEl.value : '').trim().toLowerCase();
         const submitBtn = forgotEmailForm.querySelector('button[type="submit"]');
 
-        if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
-          showAuthFeedback(forgotEmailForm, 'Masukkan alamat email terdaftar yang valid.', true);
+        if (!isValidCampusEmail(emailVal)) {
+          showAuthFeedback(forgotEmailForm, 'Gunakan email kampus yang valid (mengandung @student atau @kampus.ac.id).', true);
           return;
         }
 
@@ -447,6 +456,13 @@
           return;
         }
 
+        // Validasi email kampus hanya bila input berupa email (mengandung '@').
+        // Username (tanpa '@') tetap diizinkan untuk login.
+        if (identifier.includes('@') && !isValidCampusEmail(identifier)) {
+          showAuthFeedback(masukForm, 'Gunakan email kampus yang valid (mengandung @student atau @kampus.ac.id).', true);
+          return;
+        }
+
         if (submitBtn) {
           submitBtn.disabled = true;
           submitBtn.textContent = 'Memproses...';
@@ -480,8 +496,8 @@
           return;
         }
 
-        if (!/^[^\s@]+@student\.unud\.ac\.id$/i.test(emailVal)) {
-          showAuthFeedback(daftarForm, 'Gunakan email kampus yang valid (@student.unud.ac.id).', true);
+        if (!isValidCampusEmail(emailVal)) {
+          showAuthFeedback(daftarForm, 'Gunakan email kampus yang valid (mengandung @student atau @kampus.ac.id).', true);
           return;
         }
 

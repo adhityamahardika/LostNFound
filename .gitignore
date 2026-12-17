@@ -5,3 +5,8 @@ config/mail.local.php
 assets/uploads/*
 !assets/uploads/.htaccess
 !assets/uploads/.gitkeep
+
+# Log OTP (data runtime, jangan di-commit)
+storage/*
+!storage/.htaccess
+!storage/.gitkeep

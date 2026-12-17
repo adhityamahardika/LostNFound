@@ -8,6 +8,8 @@
 // ==============================================================================
 
 require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../models/Laporan.php';
+require_once __DIR__ . '/../../models/Chat.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -59,9 +61,7 @@ if ($id <= 0 || !in_array($status, $allowedStatuses, true)) {
 }
 
 try {
-    $check = $pdo->prepare("SELECT `id`, `pelapor_email` FROM `laporan` WHERE `id` = ?");
-    $check->execute([$id]);
-    $item = $check->fetch();
+    $item = Laporan::findById($pdo, $id);
 
     if (!$item) {
         http_response_code(404);
@@ -87,21 +87,16 @@ try {
 
     $pdo->beginTransaction();
 
-    $stmt = $pdo->prepare("UPDATE `laporan` SET `status` = ? WHERE `id` = ?");
-    $stmt->execute([$status, $id]);
+    Laporan::updateStatus($pdo, $id, $status);
 
     if ($status === 'Dikembalikan') {
-        $stmtOpenConvs = $pdo->prepare("SELECT `id` FROM `conversations` WHERE `laporan_id` = ? AND `status` != 'Selesai'");
-        $stmtOpenConvs->execute([$id]);
-        $openConvIds = $stmtOpenConvs->fetchAll(PDO::FETCH_COLUMN);
+        $openConvIds = Chat::findOpenConversationIds($pdo, $id);
 
         if (!empty($openConvIds)) {
-            $updConvs = $pdo->prepare("UPDATE `conversations` SET `status` = 'Selesai', `updated_at` = NOW() WHERE `laporan_id` = ? AND `status` != 'Selesai'");
-            $updConvs->execute([$id]);
+            Chat::closeConversationsForLaporan($pdo, $id);
 
-            $insSys = $pdo->prepare("INSERT INTO `messages` (`conversation_id`, `sender_email`, `sender_type`, `message`, `is_read`) VALUES (?, 'system', 'sys', ?, 1)");
             foreach ($openConvIds as $cid) {
-                $insSys->execute([(int)$cid, 'Laporan barang ini telah ditandai selesai/dikembalikan.']);
+                Chat::insertSystemMessage($pdo, (int)$cid, 'Laporan barang ini telah ditandai selesai/dikembalikan.');
             }
         }
     }

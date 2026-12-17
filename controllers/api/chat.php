@@ -12,6 +12,8 @@
 // ==============================================================================
 
 require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../models/Laporan.php';
+require_once __DIR__ . '/../../models/Chat.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -42,7 +44,7 @@ $action = strtolower(trim($_GET['action'] ?? $inputData['action'] ?? ''));
 if ($method === 'GET') {
     // A. Jumlah pesan belum dibaca untuk badge navbar
     if ($action === 'unread_count') {
-        $unread = getTotalUnreadCount($pdo, $sessionUser['email']);
+        $unread = Chat::unreadCount($pdo, $sessionUser['email']);
         echo json_encode([
             'success' => true,
             'unread'  => $unread
@@ -55,7 +57,7 @@ if ($method === 'GET') {
         $convId  = (int)$_GET['conversation_id'];
         $afterId = isset($_GET['after_id']) ? (int)$_GET['after_id'] : 0;
 
-        $conv = fetchConversationWithItem($pdo, $convId);
+        $conv = Chat::fetchWithItem($pdo, $convId);
         if (!$conv) {
             sendChatError(404, 'Percakapan tidak ditemukan.');
         }
@@ -65,35 +67,13 @@ if ($method === 'GET') {
         }
 
         // Tandai pesan dari lawan bicara sebagai sudah dibaca
-        $markStmt = $pdo->prepare("
-            UPDATE `messages`
-            SET `is_read` = 1
-            WHERE `conversation_id` = ?
-              AND `sender_type` = 'user'
-              AND LOWER(`sender_email`) != LOWER(?)
-              AND `is_read` = 0
-        ");
-        $markStmt->execute([$convId, $sessionUser['email']]);
+        Chat::markMessagesRead($pdo, $convId, $sessionUser['email']);
 
         // Ambil pesan baru (atau seluruh pesan bila after_id = 0)
-        $msgStmt = $pdo->prepare("
-            SELECT * FROM `messages`
-            WHERE `conversation_id` = ? AND `id` > ?
-            ORDER BY `id` ASC
-        ");
-        $msgStmt->execute([$convId, $afterId]);
-        $msgRows = $msgStmt->fetchAll();
+        $msgRows = Chat::fetchMessages($pdo, $convId, $afterId);
 
         // Daftar ID pesan milik user ini yang sudah dibaca lawan (untuk update ✓ -> ✓✓)
-        $readStmt = $pdo->prepare("
-            SELECT `id` FROM `messages`
-            WHERE `conversation_id` = ?
-              AND `sender_type` = 'user'
-              AND LOWER(`sender_email`) = LOWER(?)
-              AND `is_read` = 1
-        ");
-        $readStmt->execute([$convId, $sessionUser['email']]);
-        $readIds = array_map('intval', $readStmt->fetchAll(PDO::FETCH_COLUMN));
+        $readIds = Chat::fetchReadIds($pdo, $convId, $sessionUser['email']);
 
         $formattedConv = formatConversation($conv, $sessionUser['email']);
         $formattedMsgs = array_map(function ($m) use ($sessionUser) {
@@ -113,63 +93,7 @@ if ($method === 'GET') {
     $isAdmin = (strtolower($sessionUser['accessRole'] ?? '') === 'admin');
     $laporanFilter = !empty($_GET['laporan_id']) ? (int)$_GET['laporan_id'] : 0;
 
-    $sql = "
-        SELECT c.*,
-               l.nama_barang, l.tanggal AS laporan_tanggal, l.lokasi AS laporan_lokasi,
-               l.status AS laporan_status, l.tipe AS laporan_tipe, l.foto AS laporan_foto,
-               (
-                   SELECT m.message FROM `messages` m
-                   WHERE m.conversation_id = c.id
-                   ORDER BY m.id DESC LIMIT 1
-               ) AS last_message,
-               (
-                   SELECT m.sender_email FROM `messages` m
-                   WHERE m.conversation_id = c.id
-                   ORDER BY m.id DESC LIMIT 1
-               ) AS last_sender_email,
-               (
-                   SELECT m.sender_type FROM `messages` m
-                   WHERE m.conversation_id = c.id
-                   ORDER BY m.id DESC LIMIT 1
-               ) AS last_sender_type,
-               (
-                   SELECT m.created_at FROM `messages` m
-                   WHERE m.conversation_id = c.id
-                   ORDER BY m.id DESC LIMIT 1
-               ) AS last_message_at,
-               (
-                   SELECT COUNT(*) FROM `messages` m
-                   WHERE m.conversation_id = c.id
-                     AND m.sender_type = 'user'
-                     AND LOWER(m.sender_email) != LOWER(:me_unread)
-                     AND m.is_read = 0
-               ) AS unread_count
-        FROM `conversations` c
-        INNER JOIN `laporan` l ON l.id = c.laporan_id
-    ";
-
-    $conditions = [];
-    $params = [':me_unread' => $sessionUser['email']];
-
-    if (!$isAdmin) {
-        $conditions[] = "(LOWER(c.pelapor_email) = LOWER(:me_owner) OR LOWER(c.pengklaim_email) = LOWER(:me_claimer))";
-        $params[':me_owner'] = $sessionUser['email'];
-        $params[':me_claimer'] = $sessionUser['email'];
-    }
-
-    if ($laporanFilter > 0) {
-        $conditions[] = "c.laporan_id = :laporan_id";
-        $params[':laporan_id'] = $laporanFilter;
-    }
-
-    if (!empty($conditions)) {
-        $sql .= " WHERE " . implode(" AND ", $conditions);
-    }
-    $sql .= " ORDER BY COALESCE(last_message_at, c.updated_at) DESC, c.id DESC";
-
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute($params);
-    $rows = $stmt->fetchAll();
+    $rows = Chat::list($pdo, $isAdmin, $laporanFilter, $sessionUser['email']);
 
     $data = array_map(function ($row) use ($sessionUser) {
         return formatConversation($row, $sessionUser['email']);
@@ -196,7 +120,7 @@ if ($method === 'POST' || $method === 'PATCH') {
             sendChatError(400, 'ID percakapan atau status tidak valid.');
         }
 
-        $conv = fetchConversationWithItem($pdo, $convId);
+        $conv = Chat::fetchWithItem($pdo, $convId);
         if (!$conv) {
             sendChatError(404, 'Percakapan tidak ditemukan.');
         }
@@ -220,13 +144,7 @@ if ($method === 'POST' || $method === 'PATCH') {
             if (($conv['status'] ?? '') !== 'Menunggu') {
                 sendChatError(400, 'Percakapan ini sudah diverifikasi sebelumnya.');
             }
-            $checkOther = $pdo->prepare("
-                SELECT `id` FROM `conversations`
-                WHERE `laporan_id` = ? AND `id` != ? AND `status` IN ('Terverifikasi', 'Selesai')
-                LIMIT 1
-            ");
-            $checkOther->execute([$conv['laporan_id'], $convId]);
-            if ($checkOther->fetch()) {
+            if (Chat::existsActiveForLaporan($pdo, $conv['laporan_id'], $convId)) {
                 sendChatError(409, 'Barang ini sudah terverifikasi di percakapan lain.');
             }
             if ((!$isLostReport && $currentLaporanStatus === 'Diklaim') || ($isLostReport && $currentLaporanStatus === 'Ditemukan')) {
@@ -234,13 +152,7 @@ if ($method === 'POST' || $method === 'PATCH') {
             }
         } elseif ($newStatus === 'Selesai') {
             if (($conv['status'] ?? '') === 'Menunggu') {
-                $checkOther = $pdo->prepare("
-                    SELECT `id` FROM `conversations`
-                    WHERE `laporan_id` = ? AND `id` != ? AND `status` IN ('Terverifikasi', 'Selesai')
-                    LIMIT 1
-                ");
-                $checkOther->execute([$conv['laporan_id'], $convId]);
-                if ($checkOther->fetch()) {
+                if (Chat::existsActiveForLaporan($pdo, $conv['laporan_id'], $convId)) {
                     sendChatError(409, 'Barang ini sedang diproses di percakapan lain.');
                 }
             }
@@ -249,18 +161,13 @@ if ($method === 'POST' || $method === 'PATCH') {
         try {
             $pdo->beginTransaction();
 
-            $updConv = $pdo->prepare("UPDATE `conversations` SET `status` = ?, `updated_at` = NOW() WHERE `id` = ?");
-            $updConv->execute([$newStatus, $convId]);
+            Chat::updateStatus($pdo, $convId, $newStatus);
 
             if ($newStatus === 'Selesai') {
                 $laporanStatus = 'Dikembalikan';
                 $sysText = 'Barang telah ditandai dikembalikan kepada pemiliknya. Terima kasih telah menggunakan LostnFound!';
                 // Tutup percakapan lain untuk laporan yang sama jika masih terbuka
-                $closeOthers = $pdo->prepare("
-                    UPDATE `conversations` SET `status` = 'Selesai', `updated_at` = NOW()
-                    WHERE `laporan_id` = ? AND `id` != ? AND `status` != 'Selesai'
-                ");
-                $closeOthers->execute([$conv['laporan_id'], $convId]);
+                Chat::closeOtherConversations($pdo, $conv['laporan_id'], $convId);
             } elseif ($isLostReport) {
                 $laporanStatus = 'Ditemukan';
                 $sysText = 'Pemilik telah mengonfirmasi penemuan barang! Silakan lanjutkan koordinasi waktu dan tempat serah terima.';
@@ -269,15 +176,13 @@ if ($method === 'POST' || $method === 'PATCH') {
                 $sysText = 'Penemu telah menyetujui verifikasi klaim! Silakan sepakati lokasi dan waktu serah terima di area kampus.';
             }
 
-            $updLap = $pdo->prepare("UPDATE `laporan` SET `status` = ? WHERE `id` = ?");
-            $updLap->execute([$laporanStatus, $conv['laporan_id']]);
+            Laporan::updateStatus($pdo, $conv['laporan_id'], $laporanStatus);
 
-            $insSys = $pdo->prepare("INSERT INTO `messages` (`conversation_id`, `sender_email`, `sender_type`, `message`, `is_read`) VALUES (?, 'system', 'sys', ?, 1)");
-            $insSys->execute([$convId, $sysText]);
+            Chat::insertSystemMessage($pdo, $convId, $sysText);
 
             $pdo->commit();
 
-            $freshConv = fetchConversationWithItem($pdo, $convId);
+            $freshConv = Chat::fetchWithItem($pdo, $convId);
             echo json_encode([
                 'success'      => true,
                 'message'      => 'Status berhasil diperbarui.',
@@ -301,9 +206,7 @@ if ($method === 'POST' || $method === 'PATCH') {
             sendChatError(400, 'ID laporan tidak valid.');
         }
 
-        $stmtLap = $pdo->prepare("SELECT * FROM `laporan` WHERE `id` = ? LIMIT 1");
-        $stmtLap->execute([$laporanId]);
-        $laporan = $stmtLap->fetch();
+        $laporan = Laporan::findById($pdo, $laporanId);
 
         if (!$laporan) {
             sendChatError(404, 'Laporan barang tidak ditemukan.');
@@ -331,13 +234,7 @@ if ($method === 'POST' || $method === 'PATCH') {
 
         try {
             // Cek apakah room antara barang & pengklaim/penemu ini sudah ada
-            $checkStmt = $pdo->prepare("
-                SELECT `id` FROM `conversations`
-                WHERE `laporan_id` = ? AND LOWER(`pengklaim_email`) = LOWER(?)
-                LIMIT 1
-            ");
-            $checkStmt->execute([$laporanId, $sessionUser['email']]);
-            $existingId = $checkStmt->fetchColumn();
+            $existingId = Chat::findByLaporanPengklaim($pdo, $laporanId, $sessionUser['email']);
 
             $convId = $existingId ? (int)$existingId : 0;
 
@@ -356,30 +253,18 @@ if ($method === 'POST' || $method === 'PATCH') {
                 $attachmentPath = handleChatAttachmentUpload('attachment');
             }
             if (!empty($attachmentPath)) {
-                ensureMessagesAttachmentColumn($pdo);
+                Chat::ensureAttachmentColumn($pdo);
             }
 
             $pdo->beginTransaction();
 
             if ($convId === 0) {
-                $insConv = $pdo->prepare("
-                    INSERT INTO `conversations` (`laporan_id`, `pelapor_email`, `pelapor_name`, `pengklaim_email`, `pengklaim_name`, `status`)
-                    VALUES (?, ?, ?, ?, ?, 'Menunggu')
-                ");
-                $insConv->execute([
-                    $laporanId,
-                    $pelaporEmail,
-                    $pelaporName,
-                    $sessionUser['email'],
-                    $sessionUser['name']
-                ]);
-                $convId = (int)$pdo->lastInsertId();
+                $convId = Chat::create($pdo, $laporanId, $pelaporEmail, $pelaporName, $sessionUser['email'], $sessionUser['name']);
 
                 $sysMsg = $isLostReport
                     ? 'Kabar penemuan dikirim untuk "' . $laporan['nama_barang'] . '". Silakan koordinasikan verifikasi dan serah terima dengan pemilik.'
                     : 'Klaim diajukan untuk "' . $laporan['nama_barang'] . '". Sebutkan ciri yang tidak terlihat di foto untuk verifikasi.';
-                $insSys = $pdo->prepare("INSERT INTO `messages` (`conversation_id`, `sender_email`, `sender_type`, `message`, `is_read`) VALUES (?, 'system', 'sys', ?, 1)");
-                $insSys->execute([$convId, $sysMsg]);
+                Chat::insertSystemMessage($pdo, $convId, $sysMsg);
             }
 
             // Kirim pesan pembuka sesuai jenis laporan (Hilang vs Ditemukan)
@@ -392,21 +277,14 @@ if ($method === 'POST' || $method === 'PATCH') {
                     $claimText .= "\nCatatan tambahan: " . $catatan;
                 }
 
-                if (!empty($attachmentPath)) {
-                    $insClaimMsg = $pdo->prepare("INSERT INTO `messages` (`conversation_id`, `sender_email`, `sender_type`, `message`, `attachment`, `is_read`) VALUES (?, ?, 'user', ?, ?, 0)");
-                    $insClaimMsg->execute([$convId, $sessionUser['email'], $claimText, $attachmentPath]);
-                } else {
-                    $insClaimMsg = $pdo->prepare("INSERT INTO `messages` (`conversation_id`, `sender_email`, `sender_type`, `message`, `is_read`) VALUES (?, ?, 'user', ?, 0)");
-                    $insClaimMsg->execute([$convId, $sessionUser['email'], $claimText]);
-                }
+                Chat::insertUserMessage($pdo, $convId, $sessionUser['email'], $claimText, $attachmentPath);
 
-                $touchStmt = $pdo->prepare("UPDATE `conversations` SET `updated_at` = NOW() WHERE `id` = ?");
-                $touchStmt->execute([$convId]);
+                Chat::touch($pdo, $convId);
             }
 
             $pdo->commit();
 
-            $freshConv = fetchConversationWithItem($pdo, $convId);
+            $freshConv = Chat::fetchWithItem($pdo, $convId);
             echo json_encode([
                 'success'         => true,
                 'conversation_id' => $convId,
@@ -437,7 +315,7 @@ if ($method === 'POST' || $method === 'PATCH') {
             sendChatError(400, 'Pesan terlalu panjang (maksimal 2000 karakter).');
         }
 
-        $conv = fetchConversationWithItem($pdo, $convId);
+        $conv = Chat::fetchWithItem($pdo, $convId);
         if (!$conv) {
             sendChatError(404, 'Percakapan tidak ditemukan.');
         }
@@ -449,21 +327,13 @@ if ($method === 'POST' || $method === 'PATCH') {
         try {
             $pdo->beginTransaction();
 
-            $ins = $pdo->prepare("
-                INSERT INTO `messages` (`conversation_id`, `sender_email`, `sender_type`, `message`, `is_read`)
-                VALUES (?, ?, 'user', ?, 0)
-            ");
-            $ins->execute([$convId, $sessionUser['email'], $message]);
-            $msgId = (int)$pdo->lastInsertId();
+            $msgId = Chat::insertUserMessage($pdo, $convId, $sessionUser['email'], $message);
 
-            $upd = $pdo->prepare("UPDATE `conversations` SET `updated_at` = NOW() WHERE `id` = ?");
-            $upd->execute([$convId]);
+            Chat::touch($pdo, $convId);
 
             $pdo->commit();
 
-            $getMsg = $pdo->prepare("SELECT * FROM `messages` WHERE `id` = ?");
-            $getMsg->execute([$msgId]);
-            $msgRow = $getMsg->fetch();
+            $msgRow = Chat::findMessageById($pdo, $msgId);
 
             http_response_code(201);
             echo json_encode([
@@ -501,33 +371,6 @@ function canAccessConversation($conv, $user) {
     if (strtolower($user['accessRole'] ?? '') === 'admin') return true;
     $me = strtolower($user['email']);
     return strtolower($conv['pelapor_email']) === $me || strtolower($conv['pengklaim_email']) === $me;
-}
-
-function getTotalUnreadCount($pdo, $userEmail) {
-    $stmt = $pdo->prepare("
-        SELECT COUNT(*) FROM `messages` m
-        INNER JOIN `conversations` c ON c.id = m.conversation_id
-        WHERE (LOWER(c.pelapor_email) = LOWER(?) OR LOWER(c.pengklaim_email) = LOWER(?))
-          AND m.sender_type = 'user'
-          AND LOWER(m.sender_email) != LOWER(?)
-          AND m.is_read = 0
-    ");
-    $stmt->execute([$userEmail, $userEmail, $userEmail]);
-    return (int)$stmt->fetchColumn();
-}
-
-function fetchConversationWithItem($pdo, $convId) {
-    $stmt = $pdo->prepare("
-        SELECT c.*,
-               l.nama_barang, l.tanggal AS laporan_tanggal, l.lokasi AS laporan_lokasi,
-               l.status AS laporan_status, l.tipe AS laporan_tipe, l.foto AS laporan_foto
-        FROM `conversations` c
-        INNER JOIN `laporan` l ON l.id = c.laporan_id
-        WHERE c.id = ?
-        LIMIT 1
-    ");
-    $stmt->execute([$convId]);
-    return $stmt->fetch();
 }
 
 function formatConversation($row, $viewerEmail) {
@@ -585,17 +428,6 @@ function formatMessage($row, $viewerEmail) {
         'read'       => (bool)$row['is_read'],
         'ts'         => strtotime($row['created_at']) * 1000
     ];
-}
-
-function ensureMessagesAttachmentColumn($pdo) {
-    try {
-        $colCheck = $pdo->query("SHOW COLUMNS FROM `messages` LIKE 'attachment'");
-        if (!$colCheck->fetch()) {
-            $pdo->exec("ALTER TABLE `messages` ADD COLUMN `attachment` VARCHAR(255) DEFAULT NULL AFTER `message`");
-        }
-    } catch (PDOException $e) {
-        // Abaikan jika gagal memeriksa/mengubah skema
-    }
 }
 
 function handleChatAttachmentUpload($fieldName) {
