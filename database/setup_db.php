@@ -13,7 +13,7 @@ $host = '127.0.0.1';
 $port = '3306';
 $user = 'root';
 $pass = '';
-$dbName = 'lostnfound_db';
+$dbName = 'lostnfound3_db';
 
 echo "=== Setup Database LostnFound ===\n\n";
 

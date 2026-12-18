@@ -26,9 +26,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
 // Konfigurasi Database MySQL
 define('DB_HOST', '127.0.0.1');
 define('DB_PORT', '3306');
-define('DB_NAME', 'lostnfound_db');
-define('DB_USER', 'dev');
-define('DB_PASS', '123456');
+define('DB_NAME', 'lostnfound3_db');
+define('DB_USER', 'root');
+define('DB_PASS', '');
 
 /**
  * Inisialisasi PHP Session dengan parameter cookie yang aman

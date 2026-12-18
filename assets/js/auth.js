@@ -737,9 +737,25 @@
     const closeBtn = overlay.querySelector('.lapor-modal-close');
     const paths = getPaths();
 
+    function isLaporFormLink(link) {
+      if (!link) return false;
+      const rawHref = (link.getAttribute('href') || '').trim();
+      if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:')) {
+        return false;
+      }
+      try {
+        const resolved = new URL(link.href, window.location.href);
+        return resolved.origin === window.location.origin
+          && /\/laporan\/form\.php$/i.test(resolved.pathname);
+      } catch (_) {
+        return false;
+      }
+    }
+
     function openLaporModal(url) {
-      const separator = url.includes('?') ? '&' : '?';
-      iframe.src = url + separator + 'popup=1';
+      const modalUrl = new URL(url, window.location.href);
+      modalUrl.searchParams.set('popup', '1');
+      iframe.src = modalUrl.toString();
       overlay.classList.add('is-open');
       document.body.style.overflow = 'hidden';
     }
@@ -747,13 +763,20 @@
     function closeLaporModal() {
       overlay.classList.remove('is-open');
       document.body.style.overflow = '';
-      setTimeout(function () { iframe.src = ''; }, 220);
+      setTimeout(function () {
+        if (!overlay.classList.contains('is-open')) {
+          iframe.src = 'about:blank';
+        }
+      }, 220);
       window.dispatchEvent(new CustomEvent('lostnfound:modal-closed'));
     }
 
     document.addEventListener('click', async function (e) {
-      const link = e.target.closest('a[href*="laporan/form.php"]');
-      if (!link) return;
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+        return;
+      }
+      const link = e.target.closest('a[href]');
+      if (!isLaporFormLink(link) || link.target === '_blank') return;
       e.preventDefault();
 
       if (!getUser()) {
@@ -770,7 +793,7 @@
         return;
       }
 
-      openLaporModal(link.getAttribute('href'));
+      openLaporModal(link.href);
     });
 
     window.addEventListener('message', function (e) {

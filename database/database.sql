@@ -1,11 +1,11 @@
 -- Database: lostnfound_db
 -- Dibuat untuk Sistem Pelaporan Barang Hilang & Temuan (LostnFound)
 
-CREATE DATABASE IF NOT EXISTS `lostnfound_db` 
+CREATE DATABASE IF NOT EXISTS `lostnfound3_db` 
 DEFAULT CHARACTER SET utf8mb4 
 COLLATE utf8mb4_unicode_ci;
 
-USE `lostnfound_db`;
+USE `lostnfound3_db`;
 
 -- Tabel: users
 CREATE TABLE IF NOT EXISTS `users` (
