@@ -1,211 +1,118 @@
 <?php
-/**
- * LostNFound - Model Laporan (dasar untuk Hilang & Temuan)
- */
+// ==============================================================================
+// Model: Laporan
+// Seluruh query SQL untuk tabel `laporan` (PDO prepared statements).
+// ==============================================================================
 
-declare(strict_types=1);
-
-class Laporan extends Model
+class Laporan
 {
     /**
-     * Ambil semua laporan (semua tipe) dengan filter opsional.
-     *
-     * Filter: status, jenis, lokasi, start_date, end_date, q.
-     *
-     * @param array<string, string> $filter
-     * @return array<int, array<string, mixed>>
+     * Ambil satu baris laporan berdasarkan id.
+     * @return array|false
      */
-    public function semua(array $filter = []): array
+    public static function findById($pdo, $id)
     {
-        [$where, $params] = $this->filterSql($filter);
+        $stmt = $pdo->prepare("SELECT * FROM `laporan` WHERE `id` = ?");
+        $stmt->execute([$id]);
+        return $stmt->fetch();
+    }
 
-        $sql = 'SELECT l.*, u.nama AS pelapor_nama
-                FROM `laporan` l
-                JOIN `users` u ON u.id = l.pelapor_id';
+    /**
+     * Ambil daftar laporan berdasarkan kondisi & parameter filter.
+     * @param array $conditions Array klausa WHERE (mis. "`status` = :status").
+     * @param array $params     Parameter terikat (mis. [':status' => 'Hilang']).
+     * @param int|null $limit   Batas jumlah baris (null = tanpa batas).
+     */
+    public static function listFiltered($pdo, array $conditions, array $params, $limit = null)
+    {
+        $sql = "SELECT * FROM `laporan`";
+        if (!empty($conditions)) {
+            $sql .= " WHERE " . implode(" AND ", $conditions);
+        }
+        $sql .= " ORDER BY `tanggal` DESC, `id` DESC";
 
-        if ($where !== '') {
-            $sql .= ' WHERE ' . $where;
+        if ($limit !== null && $limit > 0) {
+            $sql .= " LIMIT " . $limit;
         }
 
-        $sql .= ' ORDER BY l.tanggal DESC, l.id DESC';
-
-        $stmt = $this->db()->prepare($sql);
+        $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
-
         return $stmt->fetchAll();
     }
 
     /**
-     * Hitung jumlah laporan dengan filter opsional.
-     *
-     * @param array<string, string> $filter
+     * Buat laporan baru. Mengembalikan id hasil insert.
+     * @param array $values 14 nilai terurut sesuai kolom INSERT.
      */
-    public function hitung(array $filter = []): int
+    public static function create($pdo, array $values)
     {
-        [$where, $params] = $this->filterSql($filter);
-
-        $sql = 'SELECT COUNT(*)
-                FROM `laporan` l
-                JOIN `users` u ON u.id = l.pelapor_id';
-
-        if ($where !== '') {
-            $sql .= ' WHERE ' . $where;
-        }
-
-        $stmt = $this->db()->prepare($sql);
-        $stmt->execute($params);
-
-        return (int) $stmt->fetchColumn();
+        $stmt = $pdo->prepare("
+            INSERT INTO `laporan` 
+                (`tipe`, `nama_barang`, `jenis_barang`, `tanggal`, `lokasi`, `penitipan`, `deskripsi`, `ciri_rahasia`, `foto`, `foto_2`, `foto_3`, `status`, `pelapor_email`, `pelapor_name`)
+            VALUES 
+                (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->execute($values);
+        return (int)$pdo->lastInsertId();
     }
 
     /**
-     * Laporan terbaru untuk beranda.
-     *
-     * @return array<int, array<string, mixed>>
+     * Perbarui laporan berdasarkan id.
+     * @param array $values 12 nilai terurut sesuai kolom SET.
      */
-    public function terbaru(int $limit = 6): array
+    public static function update($pdo, $id, array $values)
     {
-        $limit = max(1, min(50, $limit));
-
-        $stmt = $this->db()->prepare(
-            'SELECT l.*, u.nama AS pelapor_nama
-             FROM `laporan` l
-             JOIN `users` u ON u.id = l.pelapor_id
-             ORDER BY l.tanggal DESC, l.id DESC
-             LIMIT :limit'
-        );
-        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-        $stmt->execute();
-
-        return $stmt->fetchAll();
+        $stmt = $pdo->prepare("
+            UPDATE `laporan`
+            SET `tipe` = ?,
+                `nama_barang` = ?,
+                `jenis_barang` = ?,
+                `tanggal` = ?,
+                `lokasi` = ?,
+                `penitipan` = ?,
+                `deskripsi` = ?,
+                `ciri_rahasia` = ?,
+                `foto` = ?,
+                `foto_2` = ?,
+                `foto_3` = ?,
+                `status` = ?
+            WHERE `id` = ?
+        ");
+        $stmt->execute(array_merge($values, [$id]));
     }
 
     /**
-     * @return array<string, mixed>|null
+     * Hapus laporan berdasarkan id.
      */
-    public function find(int $id): ?array
+    public static function delete($pdo, $id)
     {
-        $stmt = $this->db()->prepare(
-            'SELECT l.*, u.nama AS pelapor_nama
-             FROM `laporan` l
-             JOIN `users` u ON u.id = l.pelapor_id
-             WHERE l.id = :id
-             LIMIT 1'
-        );
-        $stmt->execute([':id' => $id]);
-
-        $row = $stmt->fetch();
-
-        return $row ?: null;
+        $stmt = $pdo->prepare("DELETE FROM `laporan` WHERE `id` = ?");
+        $stmt->execute([$id]);
     }
 
     /**
-     * Simpan laporan baru. Subclass menentukan tipe & status.
-     *
-     * @param array<string, mixed> $data
+     * Perbarui status laporan.
      */
-    public function buat(array $data): int
+    public static function updateStatus($pdo, $id, $status)
     {
-        $stmt = $this->db()->prepare(
-            'INSERT INTO `laporan`
-                (`tipe`, `nama_barang`, `jenis_barang`, `tanggal`, `lokasi`,
-                 `penitipan`, `deskripsi`, `ciri_rahasia`, `foto`, `status`, `pelapor_id`)
-             VALUES
-                (:tipe, :nama_barang, :jenis_barang, :tanggal, :lokasi,
-                 :penitipan, :deskripsi, :ciri_rahasia, :foto, :status, :pelapor_id)'
-        );
-
-        $stmt->execute([
-            ':tipe'         => $data['tipe'],
-            ':nama_barang'  => $data['nama_barang'],
-            ':jenis_barang' => $data['jenis_barang'],
-            ':tanggal'      => $data['tanggal'],
-            ':lokasi'       => $data['lokasi'],
-            ':penitipan'    => $data['penitipan'] !== '' ? $data['penitipan'] : null,
-            ':deskripsi'    => $data['deskripsi'],
-            ':ciri_rahasia' => $data['ciri_rahasia'] !== '' ? $data['ciri_rahasia'] : null,
-            ':foto'         => $data['foto'] !== '' ? $data['foto'] : null,
-            ':status'       => $data['status'],
-            ':pelapor_id'   => $data['pelapor_id'],
-        ]);
-
-        return (int) $this->db()->lastInsertId();
-    }
-
-    public function hapus(int $id): bool
-    {
-        $stmt = $this->db()->prepare('DELETE FROM `laporan` WHERE `id` = :id');
-        $stmt->execute([':id' => $id]);
-
-        return $stmt->rowCount() > 0;
-    }
-
-    public function updateStatus(int $id, string $status): bool
-    {
-        $stmt = $this->db()->prepare(
-            'UPDATE `laporan` SET `status` = :status WHERE `id` = :id'
-        );
-        $stmt->execute([
-            ':status' => $status,
-            ':id'     => $id,
-        ]);
-
-        return $stmt->rowCount() > 0;
+        $stmt = $pdo->prepare("UPDATE `laporan` SET `status` = ? WHERE `id` = ?");
+        $stmt->execute([$status, $id]);
     }
 
     /**
-     * @param array<string, string> $filter
-     * @return array{0:string, 1:array<string, string>}
+     * Pastikan kolom foto_2 & foto_3 tersedia (migrasi ringan).
      */
-    private function filterSql(array $filter): array
+    public static function ensureFotoColumns($pdo)
     {
-        $where = [];
-        $params = [];
-
-        $tipe = trim((string) ($filter['tipe'] ?? 'Semua'));
-        if ($tipe !== '' && $tipe !== 'Semua') {
-            $where[] = 'l.tipe = :tipe';
-            $params[':tipe'] = $tipe;
+        try {
+            if (!$pdo->query("SHOW COLUMNS FROM `laporan` LIKE 'foto_2'")->fetch()) {
+                $pdo->exec("ALTER TABLE `laporan` ADD COLUMN `foto_2` VARCHAR(255) DEFAULT NULL AFTER `foto`");
+            }
+            if (!$pdo->query("SHOW COLUMNS FROM `laporan` LIKE 'foto_3'")->fetch()) {
+                $pdo->exec("ALTER TABLE `laporan` ADD COLUMN `foto_3` VARCHAR(255) DEFAULT NULL AFTER `foto_2`");
+            }
+        } catch (PDOException $e) {
+            // Abaikan jika gagal mengecek kolom
         }
-
-        $status = trim((string) ($filter['status'] ?? 'Semua'));
-        if ($status !== '' && $status !== 'Semua') {
-            $where[] = 'l.status = :status';
-            $params[':status'] = $status;
-        }
-
-        $jenis = trim((string) ($filter['jenis'] ?? 'Semua'));
-        if ($jenis !== '' && $jenis !== 'Semua') {
-            $where[] = 'l.jenis_barang = :jenis';
-            $params[':jenis'] = $jenis;
-        }
-
-        $lokasi = trim((string) ($filter['lokasi'] ?? 'Semua'));
-        if ($lokasi !== '' && $lokasi !== 'Semua') {
-            $where[] = 'l.lokasi LIKE :lokasi';
-            $params[':lokasi'] = '%' . $lokasi . '%';
-        }
-
-        $startDate = trim((string) ($filter['start_date'] ?? ''));
-        if ($startDate !== '') {
-            $where[] = 'l.tanggal >= :start_date';
-            $params[':start_date'] = $startDate;
-        }
-
-        $endDate = trim((string) ($filter['end_date'] ?? ''));
-        if ($endDate !== '') {
-            $where[] = 'l.tanggal <= :end_date';
-            $params[':end_date'] = $endDate;
-        }
-
-        $q = trim((string) ($filter['q'] ?? ''));
-        if ($q !== '') {
-            $where[] = '(l.nama_barang LIKE :q_nama OR l.deskripsi LIKE :q_deskripsi OR u.nama LIKE :q_pelapor)';
-            $params[':q_nama'] = '%' . $q . '%';
-            $params[':q_deskripsi'] = '%' . $q . '%';
-            $params[':q_pelapor'] = '%' . $q . '%';
-        }
-
-        return [implode(' AND ', $where), $params];
     }
 }

@@ -113,6 +113,11 @@
     background-color: var(--kembali);
     color: white;
 }
+.badge.diklaim {
+    background-color: var(--status-klaim-bg, #fef7e6);
+    color: var(--status-klaim-text, #966909);
+    border: 1px solid var(--status-klaim-border, #fae4b5);
+}
 
 .item-title {
     font-size: 1.75rem;
@@ -434,24 +439,44 @@
 /* ==========================================================================
    SKELETON SCREEN LOADING STYLES
    ========================================================================== */
-@keyframes skeleton-shimmer {
+@keyframes skeleton-sweep {
     0% {
-        background-position: -200% 0;
+        transform: translateX(-100%);
     }
     100% {
-        background-position: 200% 0;
+        transform: translateX(100%);
+    }
+}
+
+@keyframes skeleton-pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.68;
     }
 }
 
 .skeleton {
-    background: linear-gradient(90deg, #e4edf0 25%, #f4f8f9 50%, #e4edf0 75%) !important;
-    background-size: 200% 100% !important;
-    animation: skeleton-shimmer 1.5s infinite ease-in-out !important;
+    position: relative !important;
+    overflow: hidden !important;
+    background: #d5e2e7 !important;
+    animation: skeleton-pulse 1.5s infinite ease-in-out !important;
     color: transparent !important;
     border-color: transparent !important;
     user-select: none !important;
     pointer-events: none !important;
     box-shadow: none !important;
+}
+
+.skeleton::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.78) 50%, transparent 100%);
+    animation: skeleton-sweep 1.25s infinite ease-in-out;
+    pointer-events: none;
 }
 
 .main-image.skeleton {
@@ -463,9 +488,6 @@
 .thumbnail.skeleton {
     border: none !important;
     border-radius: 8px;
-    background: linear-gradient(90deg, #e4edf0 25%, #f4f8f9 50%, #e4edf0 75%) !important;
-    background-size: 200% 100% !important;
-    animation: skeleton-shimmer 1.5s infinite ease-in-out !important;
 }
 
 .skeleton-badge {
@@ -507,4 +529,136 @@
 
 .skeleton-desc-line.short {
     width: 60%;
+}
+
+.skeleton-warning {
+    min-height: 70px;
+    border-radius: 6px;
+}
+
+.timeline-section.is-loading .dot {
+    background: #d5e2e7;
+    animation: skeleton-pulse 1.5s infinite ease-in-out;
+}
+
+.timeline-section.is-loading .timeline-step span {
+    position: relative;
+    overflow: hidden;
+    display: inline-block;
+    width: 64px;
+    height: 12px;
+    border-radius: 4px;
+    background: #d5e2e7;
+    animation: skeleton-pulse 1.5s infinite ease-in-out;
+    color: transparent;
+}
+
+.timeline-section.is-loading .timeline-step span::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.78) 50%, transparent 100%);
+    animation: skeleton-sweep 1.25s infinite ease-in-out;
+    pointer-events: none;
+}
+
+/* Lightbox Zoom Foto */
+.main-image.is-zoomable {
+    position: relative;
+    cursor: zoom-in;
+}
+.main-image.is-zoomable::after {
+    content: "Perbesar foto";
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.72);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 600;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+    pointer-events: none;
+}
+.main-image.is-zoomable:hover::after,
+.main-image.is-zoomable:focus-visible::after {
+    opacity: 1;
+}
+
+.lnf-lightbox {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    max-width: 96vw;
+    max-height: 96vh;
+    margin: auto;
+    overflow: visible;
+}
+.lnf-lightbox::backdrop {
+    background: rgba(15, 23, 42, 0.86);
+    backdrop-filter: blur(4px);
+}
+.lnf-lightbox-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+}
+.lnf-lightbox-stage img {
+    max-width: min(92vw, 960px);
+    max-height: 82vh;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: 12px;
+    background: #0f172a;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    display: block;
+}
+.lnf-lightbox-close,
+.lnf-lightbox-nav {
+    position: absolute;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.92);
+    color: #1e3446;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+.lnf-lightbox-close {
+    top: -14px;
+    right: -14px;
+    width: 38px;
+    height: 38px;
+    font-size: 1.4rem;
+    line-height: 1;
+}
+.lnf-lightbox-nav {
+    top: 50%;
+    transform: translateY(-50%);
+    width: 40px;
+    height: 40px;
+    font-size: 1.4rem;
+    font-weight: 700;
+}
+.lnf-lightbox-nav--prev { left: 10px; }
+.lnf-lightbox-nav--next { right: 10px; }
+.lnf-lightbox-close:hover,
+.lnf-lightbox-nav:hover {
+    background: #ffffff;
+}
+.lnf-lightbox-caption {
+    color: #f8fafc;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.65);
 }

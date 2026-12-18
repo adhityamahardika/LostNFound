@@ -1,0 +1,2 @@
+# Folder ini digunakan untuk menyimpan log OTP (storage/mail_otp.log) saat
+# pengiriman SMTP gagal atau App Password Gmail belum diisi.

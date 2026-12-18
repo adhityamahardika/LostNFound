@@ -1,7 +1,12 @@
-# =============================================================================
-# LostNFound - Git Ignore
-# =============================================================================
+# Kredensial SMTP lokal (jangan di-commit ke repo)
+config/mail.local.php
 
-# Kredensial database lokal — JANGAN pernah di-commit ke Git.
-# Salin .env.example menjadi .env untuk konfigurasi lokal.
-.env
+# Hasil upload pengguna (data runtime, tidak di-commit)
+assets/uploads/*
+!assets/uploads/.htaccess
+!assets/uploads/.gitkeep
+
+# Log OTP (data runtime, jangan di-commit)
+storage/*
+!storage/.htaccess
+!storage/.gitkeep

@@ -1,120 +1,94 @@
 <?php
-/**
- * LostNFound - User Model
- */
+// ==============================================================================
+// Model: User
+// Seluruh query SQL untuk tabel `users` (PDO prepared statements).
+// ==============================================================================
 
-declare(strict_types=1);
-
-class User extends Model
+class User
 {
     /**
-     * Cari pengguna berdasarkan username (NIM) atau email.
+     * Ambil satu baris user berdasarkan email (case-insensitive).
+     * @return array|false
      */
-    public function findByIdentifier(string $identifier): ?array
+    public static function findByEmail($pdo, $email)
     {
-        $stmt = $this->db()->prepare(
-            'SELECT * FROM `users`
-             WHERE `username` = :username OR `email` = :email
-             LIMIT 1'
-        );
-        $stmt->execute([
-            ':username' => $identifier,
-            ':email'    => $identifier,
-        ]);
-
-        $row = $stmt->fetch();
-
-        return $row ?: null;
+        $stmt = $pdo->prepare("
+            SELECT * FROM `users`
+            WHERE LOWER(`email`) = LOWER(?)
+            LIMIT 1
+        ");
+        $stmt->execute([$email]);
+        return $stmt->fetch();
     }
 
     /**
-     * Ambil data pengguna yang aman ditampilkan (tanpa password_hash).
-     *
-     * @return array<string, mixed>|null
+     * Cek apakah email sudah terdaftar.
      */
-    public function findById(int $id): ?array
+    public static function emailExists($pdo, $email)
     {
-        $stmt = $this->db()->prepare(
-            'SELECT `id`, `username`, `nama`, `nim`, `email`, `phone`, `role`, `status`, `created_at`
-             FROM `users`
-             WHERE `id` = :id
-             LIMIT 1'
-        );
-        $stmt->execute([':id' => $id]);
-
-        $row = $stmt->fetch();
-
-        return $row ?: null;
+        $stmt = $pdo->prepare("SELECT `id` FROM `users` WHERE LOWER(`email`) = LOWER(?) LIMIT 1");
+        $stmt->execute([$email]);
+        return (bool)$stmt->fetch();
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * Ambil satu baris user berdasarkan id.
+     * @return array|false
      */
-    public function semua(): array
+    public static function findById($pdo, $id)
     {
-        $stmt = $this->db()->prepare(
-            'SELECT `id`, `username`, `nama`, `nim`, `email`, `phone`, `role`, `status`, `created_at`
-             FROM `users`
-             ORDER BY `id` ASC'
-        );
-        $stmt->execute();
+        $stmt = $pdo->prepare("SELECT * FROM `users` WHERE `id` = ? LIMIT 1");
+        $stmt->execute([$id]);
+        return $stmt->fetch();
+    }
 
+    /**
+     * Daftar seluruh user (untuk panel admin).
+     */
+    public static function all($pdo)
+    {
+        $stmt = $pdo->query("
+            SELECT `id`, `name`, `initials`, `email`, `role`, `access_role`, `phone`, `email_verified_at`, `created_at`
+            FROM `users`
+            ORDER BY `id` DESC
+        ");
         return $stmt->fetchAll();
     }
 
-    public function setStatus(int $id, string $status): bool
+    /**
+     * Buat user baru (Mahasiswa). Mengembalikan id hasil insert.
+     */
+    public static function create($pdo, $name, $initials, $email, $passwordHash, $phone)
     {
-        $stmt = $this->db()->prepare(
-            'UPDATE `users` SET `status` = :status WHERE `id` = :id'
-        );
+        $stmt = $pdo->prepare("
+            INSERT INTO `users` (`name`, `initials`, `email`, `password_hash`, `role`, `access_role`, `phone`, `email_verified_at`)
+            VALUES (?, ?, ?, ?, 'Mahasiswa', 'user', ?, NOW())
+        ");
         $stmt->execute([
-            ':status' => $status,
-            ':id'     => $id,
+            $name,
+            $initials,
+            $email,
+            $passwordHash,
+            $phone ?: null
         ]);
-
-        return $stmt->rowCount() > 0;
-    }
-
-    public function usernameExists(string $username): bool
-    {
-        $stmt = $this->db()->prepare(
-            'SELECT 1 FROM `users` WHERE `username` = :username LIMIT 1'
-        );
-        $stmt->execute([':username' => $username]);
-
-        return (bool) $stmt->fetchColumn();
-    }
-
-    public function emailExists(string $email): bool
-    {
-        $stmt = $this->db()->prepare(
-            'SELECT 1 FROM `users` WHERE `email` = :email LIMIT 1'
-        );
-        $stmt->execute([':email' => $email]);
-
-        return (bool) $stmt->fetchColumn();
+        return (int)$pdo->lastInsertId();
     }
 
     /**
-     * Buat akun member baru. Password harus sudah di-hash oleh pemanggil.
+     * Perbarui password_hash berdasarkan id.
      */
-    public function create(array $data): int
+    public static function updatePasswordById($pdo, $id, $newHash)
     {
-        $stmt = $this->db()->prepare(
-            'INSERT INTO `users`
-                (`username`, `nama`, `nim`, `email`, `phone`, `password_hash`, `role`, `status`)
-             VALUES
-                (:username, :nama, :nim, :email, :phone, :password_hash, \'member\', \'aktif\')'
-        );
-        $stmt->execute([
-            ':username'      => $data['username'],
-            ':nama'          => $data['nama'],
-            ':nim'           => $data['nim'],
-            ':email'         => $data['email'],
-            ':phone'         => $data['phone'],
-            ':password_hash' => $data['password_hash'],
-        ]);
+        $stmt = $pdo->prepare("UPDATE `users` SET `password_hash` = ? WHERE `id` = ?");
+        $stmt->execute([$newHash, $id]);
+    }
 
-        return (int) $this->db()->lastInsertId();
+    /**
+     * Perbarui password_hash berdasarkan email (case-insensitive).
+     */
+    public static function updatePasswordByEmail($pdo, $email, $newHash)
+    {
+        $stmt = $pdo->prepare("UPDATE `users` SET `password_hash` = ? WHERE LOWER(`email`) = LOWER(?)");
+        $stmt->execute([$newHash, $email]);
     }
 }
