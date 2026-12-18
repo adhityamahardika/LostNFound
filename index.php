@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="assets/css/base.css?v=20261214">
   <link rel="stylesheet" href="assets/css/navbar.css?v=20261214">
   <link rel="stylesheet" href="assets/css/components.css?v=20261214">
-  <link rel="stylesheet" href="assets/css/style.css?v=20261214">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261218">
 </head>
 <body>
 
